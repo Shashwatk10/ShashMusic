@@ -12,6 +12,7 @@ import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/artist_genre_page.dart';
+import 'package:shash_music/ui/widgets/tag_editor_dialog.dart';
 
 /// Shared navigation & metadata link helpers (section 5A).
 class MetadataNavigation {
@@ -166,6 +167,7 @@ Future<void> showTrackContextMenu({
       PopupMenuItem(value: 'show_artist', child: Text('Show artist')),
       PopupMenuItem(value: 'show_folder', child: Text('Show in file manager')),
       PopupMenuItem(value: 'file_info', child: Text('File information')),
+      PopupMenuItem(value: 'edit_tags', child: Text('Edit tags')),
       PopupMenuItem(value: 'refresh', child: Text('Refresh')),
       PopupMenuItem(value: 'delete', child: Text('Delete')),
     ],
@@ -191,6 +193,9 @@ Future<void> showTrackContextMenu({
       await PlatformBridge.instance.showInFileManager(track.filePath);
     case 'file_info':
       await _showFileInfoDialog(context, track);
+    case 'edit_tags':
+      final updated = await TagEditorDialog.show(context, track: track);
+      if (updated == true) onRefreshed?.call();
     case 'refresh':
       await context.read<ScannerService>().refreshFile(track.filePath);
       onRefreshed?.call();

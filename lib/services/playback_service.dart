@@ -4,28 +4,47 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:window_manager/window_manager.dart';
 
+import 'package:shash_music/data/database.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/audio_service.dart';
 import 'package:shash_music/services/queue_service.dart';
+import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/services/smtc_service.dart';
 
 /// High-level playback coordinator that bridges [AudioService] (low-level
-/// media_kit wrapper) with [QueueService] (queue / shuffle / repeat state).
+/// media_kit wrapper), [QueueService], SMTC media controls, and state restore.
 class PlaybackService extends ChangeNotifier {
   PlaybackService({
     required AudioService audioService,
     required QueueService queueService,
+    AppDatabase? database,
+    SettingsService? settingsService,
   })  : _audio = audioService,
-        _queue = queueService {
+        _queue = queueService,
+        _db = database,
+        _settings = settingsService {
+    _smtc = WindowsSmtcService(
+      onPlay: resume,
+      onPause: pause,
+      onNext: next,
+      onPrevious: previous,
+    );
     _completionSub = _audio.player.stream.completed.listen((completed) {
       if (completed) _onTrackCompleted();
     });
     _playingSub = _audio.player.stream.playing.listen((playing) {
       _isPlaying = playing;
+      _smtc.updatePlaybackState(playing);
       notifyListeners();
     });
     _positionSub = _audio.positionStream.listen((pos) {
       _position = pos;
+      if (_settings?.showTaskbarProgress == true && _duration.inMilliseconds > 0) {
+        final progress = (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
+        windowManager.setProgressBar(progress);
+      }
       notifyListeners();
     });
     _durationSub = _audio.durationStream.listen((dur) {
@@ -36,6 +55,9 @@ class PlaybackService extends ChangeNotifier {
 
   final AudioService _audio;
   final QueueService _queue;
+  final AppDatabase? _db;
+  final SettingsService? _settings;
+  late final MediaControlsService _smtc;
   late final StreamSubscription<bool> _completionSub;
   late final StreamSubscription<bool> _playingSub;
   late final StreamSubscription<Duration> _positionSub;
@@ -84,9 +106,17 @@ class PlaybackService extends ChangeNotifier {
   double get volume => _volume;
 
   // ── Playback commands ─────────────────────────────────────────────────
+  Future<void> _startTrack(Track track) async {
+    _smtc.updateTrack(track);
+    if (track.id > 0) {
+      _db?.addToHistory(track.id);
+    }
+    await _audio.play(track.filePath);
+  }
+
   Future<void> play(Track track) async {
     _queue.setQueue([track], startIndex: 0);
-    await _audio.play(track.filePath);
+    await _startTrack(track);
     notifyListeners();
   }
 
@@ -95,7 +125,7 @@ class PlaybackService extends ChangeNotifier {
     _queue.setQueue(tracks, startIndex: startIndex);
     final track = _queue.currentTrack;
     if (track != null) {
-      await _audio.play(track.filePath);
+      await _startTrack(track);
     }
     notifyListeners();
   }
@@ -105,7 +135,7 @@ class PlaybackService extends ChangeNotifier {
     _queue.setQueue(_queue.queue, startIndex: index);
     final track = _queue.currentTrack;
     if (track != null) {
-      await _audio.play(track.filePath);
+      await _startTrack(track);
     }
     notifyListeners();
   }
@@ -113,7 +143,7 @@ class PlaybackService extends ChangeNotifier {
   Future<void> playNext() async {
     if (_queue.next()) {
       final track = _queue.currentTrack;
-      if (track != null) await _audio.play(track.filePath);
+      if (track != null) await _startTrack(track);
       notifyListeners();
     } else {
       await _audio.stop();
@@ -130,7 +160,36 @@ class PlaybackService extends ChangeNotifier {
     }
     if (_queue.previous()) {
       final track = _queue.currentTrack;
-      if (track != null) await _audio.play(track.filePath);
+      if (track != null) await _startTrack(track);
+      notifyListeners();
+    }
+  }
+
+  void saveState() {
+    final s = _settings;
+    if (s == null) return;
+    s.savedVolume = _volume;
+    s.savedQueuePaths = _queue.queue.map((t) => t.filePath).toList();
+    s.savedQueueIndex = _queue.currentIndex;
+    s.savedPositionMs = _position.inMilliseconds;
+  }
+
+  Future<void> restoreState() async {
+    final s = _settings;
+    final db = _db;
+    if (s == null || db == null) return;
+    await setVolume(s.savedVolume);
+    final paths = s.savedQueuePaths;
+    if (paths.isEmpty) return;
+    final restored = <Track>[];
+    for (final p in paths) {
+      final t = db.getTrackByPath(p);
+      if (t != null) restored.add(t);
+    }
+    if (restored.isNotEmpty) {
+      final idx = s.savedQueueIndex.clamp(0, restored.length - 1);
+      _queue.setQueue(restored, startIndex: idx);
+      _smtc.updateTrack(_queue.currentTrack);
       notifyListeners();
     }
   }
@@ -199,6 +258,7 @@ class PlaybackService extends ChangeNotifier {
     _playingSub.cancel();
     _positionSub.cancel();
     _durationSub.cancel();
+    _smtc.dispose();
     _audio.dispose();
     super.dispose();
   }

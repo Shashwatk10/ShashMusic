@@ -6,6 +6,7 @@ import 'package:provider/single_child_widget.dart';
 
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/services/app_dirs.dart';
+import 'package:shash_music/services/app_logger.dart';
 import 'package:shash_music/services/audio_service.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/lrclib_service.dart';
@@ -45,6 +46,7 @@ class DI {
   static Future<DI> initialize() async {
     final appDirs = AppDirs();
     await appDirs.initialize();
+    AppLogger.initialize(appDirs.logFile);
 
     final database = AppDatabase(appDirs.dbPath);
 
@@ -57,7 +59,10 @@ class DI {
     final playbackService = PlaybackService(
       audioService: audioService,
       queueService: queueService,
+      database: database,
+      settingsService: settingsService,
     );
+    await playbackService.restoreState();
 
     final libraryService = LibraryService(database: database);
 
