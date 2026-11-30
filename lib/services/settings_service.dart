@@ -74,14 +74,13 @@ class SettingsService extends ChangeNotifier {
   }
 
   // ── Animation speed ───────────────────────────────────────────────────
+  int get animationSpeedMs => _prefs.getInt(_kAnimationMs) ?? 300;
+
   /// Scale factor relative to 300 ms base. A stored value of 300 → 1.0×.
-  double get animationSpeed {
-    final ms = _prefs.getInt(_kAnimationMs) ?? 300;
-    return ms / 300;
-  }
+  double get animationSpeed => animationSpeedMs / 300;
 
   set animationSpeedMs(int ms) {
-    _prefs.setInt(_kAnimationMs, ms);
+    _prefs.setInt(_kAnimationMs, ms.clamp(50, 1000));
     notifyListeners();
   }
 
@@ -161,6 +160,89 @@ class SettingsService extends ChangeNotifier {
   Future<void> markFirstLaunchDone() async {
     await _prefs.setBool(_kFirstLaunch, false);
   }
+
+  // ── Playback & Audio ──────────────────────────────────────────────────
+  bool get gaplessEnabled => _prefs.getBool('gaplessEnabled') ?? true;
+  set gaplessEnabled(bool v) {
+    _prefs.setBool('gaplessEnabled', v);
+    notifyListeners();
+  }
+
+  bool get crossfadeEnabled => _prefs.getBool('crossfadeEnabled') ?? false;
+  set crossfadeEnabled(bool v) {
+    _prefs.setBool('crossfadeEnabled', v);
+    notifyListeners();
+  }
+
+  int get crossfadeSeconds => _prefs.getInt('crossfadeSeconds') ?? 4;
+  set crossfadeSeconds(int v) {
+    _prefs.setInt('crossfadeSeconds', v.clamp(2, 30));
+    notifyListeners();
+  }
+
+  String get replayGainMode => _prefs.getString('replayGainMode') ?? 'off';
+  set replayGainMode(String v) {
+    _prefs.setString('replayGainMode', v);
+    notifyListeners();
+  }
+
+  double get preAmpGain => _prefs.getDouble('preAmpGain') ?? 0.0;
+  set preAmpGain(double v) {
+    _prefs.setDouble('preAmpGain', v);
+    notifyListeners();
+  }
+
+  bool get exclusiveAudio => _prefs.getBool('exclusiveAudio') ?? false;
+  set exclusiveAudio(bool v) {
+    _prefs.setBool('exclusiveAudio', v);
+    notifyListeners();
+  }
+
+  bool get refreshOnLaunch => _prefs.getBool('refreshOnLaunch') ?? false;
+  set refreshOnLaunch(bool v) {
+    _prefs.setBool('refreshOnLaunch', v);
+    notifyListeners();
+  }
+
+  bool get hideSecondaryArtists => _prefs.getBool('hideSecondaryArtists') ?? false;
+  set hideSecondaryArtists(bool v) {
+    _prefs.setBool('hideSecondaryArtists', v);
+    notifyListeners();
+  }
+
+  List<String> get backgroundImages =>
+      _prefs.getStringList('backgroundImages') ?? [];
+
+  void addBackgroundImage(String path) {
+    final list = backgroundImages;
+    if (!list.contains(path)) {
+      list.add(path);
+      _prefs.setStringList('backgroundImages', list);
+      notifyListeners();
+    }
+  }
+
+  void removeBackgroundImage(String path) {
+    final list = backgroundImages;
+    if (list.remove(path)) {
+      _prefs.setStringList('backgroundImages', list);
+      notifyListeners();
+    }
+  }
+
+  // Persisted playback state (queue/position/volume)
+  double get savedVolume => _prefs.getDouble('savedVolume') ?? 1.0;
+  set savedVolume(double v) => _prefs.setDouble('savedVolume', v);
+
+  List<String> get savedQueuePaths =>
+      _prefs.getStringList('savedQueuePaths') ?? [];
+  set savedQueuePaths(List<String> v) => _prefs.setStringList('savedQueuePaths', v);
+
+  int get savedQueueIndex => _prefs.getInt('savedQueueIndex') ?? 0;
+  set savedQueueIndex(int v) => _prefs.setInt('savedQueueIndex', v);
+
+  int get savedPositionMs => _prefs.getInt('savedPositionMs') ?? 0;
+  set savedPositionMs(int v) => _prefs.setInt('savedPositionMs', v);
 }
 
 // ── Color hex extension ───────────────────────────────────────────────────

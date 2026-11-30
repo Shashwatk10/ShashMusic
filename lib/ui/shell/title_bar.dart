@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
+import 'package:shash_music/ui/settings/settings_screen.dart';
 
 /// Custom title bar with draggable area, library tabs, search, and
 /// window control buttons (minimize / maximize-restore / close).
@@ -154,6 +155,13 @@ class _TitleBarState extends State<TitleBar> {
                   await context.read<PlaybackService>().play(track);
                 }
               },
+            ),
+            _TitleBarIconButton(
+              icon: Icons.settings_outlined,
+              tooltip: 'Settings',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
             ),
             const SizedBox(width: 4),
 
