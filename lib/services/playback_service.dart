@@ -31,10 +31,10 @@ class PlaybackService extends ChangeNotifier {
       onNext: next,
       onPrevious: previous,
     );
-    _completionSub = _audio.player.stream.completed.listen((completed) {
+    _completionSub = _audio.completedStream.listen((completed) {
       if (completed) _onTrackCompleted();
     });
-    _playingSub = _audio.player.stream.playing.listen((playing) {
+    _playingSub = _audio.playingStream.listen((playing) {
       _isPlaying = playing;
       _smtc.updatePlaybackState(playing);
       notifyListeners();

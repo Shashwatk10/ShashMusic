@@ -10,11 +10,13 @@ import 'package:media_kit/media_kit.dart';
 /// Supports speed, pitch, volume boost, ReplayGain, exclusive audio,
 /// 10-band equalizer, and dual-player crossfade.
 class AudioService {
-  AudioService() : _players = [Player(), Player()];
+  AudioService({bool testMode = false})
+      : _players = testMode ? const [] : [Player(), Player()];
 
   final List<Player> _players;
   int _activeIndex = 0;
 
+  bool get isTestMode => _players.isEmpty;
   Player get player => _players[_activeIndex];
   Player get _secondaryPlayer => _players[1 - _activeIndex];
 
@@ -27,13 +29,18 @@ class AudioService {
   Timer? _fadeTimer;
 
   // ── Streams ───────────────────────────────────────────────────────────
-  Stream<Duration> get positionStream => player.stream.position;
-  Stream<Duration> get durationStream => player.stream.duration;
-  Stream<bool> get playingStream => player.stream.playing;
-  Stream<bool> get completedStream => player.stream.completed;
+  Stream<Duration> get positionStream =>
+      isTestMode ? const Stream.empty() : player.stream.position;
+  Stream<Duration> get durationStream =>
+      isTestMode ? const Stream.empty() : player.stream.duration;
+  Stream<bool> get playingStream =>
+      isTestMode ? const Stream.empty() : player.stream.playing;
+  Stream<bool> get completedStream =>
+      isTestMode ? const Stream.empty() : player.stream.completed;
 
-  Stream<AudioPlaybackState> get stateStream =>
-      player.stream.playing.map((playing) =>
+  Stream<AudioPlaybackState> get stateStream => isTestMode
+      ? const Stream.empty()
+      : player.stream.playing.map((playing) =>
           playing ? AudioPlaybackState.playing : AudioPlaybackState.paused);
 
   double get speed => _speed;
@@ -45,6 +52,7 @@ class AudioService {
   // ── Controls ──────────────────────────────────────────────────────────
   Future<void> play(String filePath) async {
     _fadeTimer?.cancel();
+    if (isTestMode) return;
     if (_crossfadeEnabled && player.state.playing) {
       await _crossfadeTo(filePath);
       return;
@@ -90,22 +98,31 @@ class AudioService {
 
   Future<void> pause() async {
     _fadeTimer?.cancel();
+    if (isTestMode) return;
     await player.pause();
     await _secondaryPlayer.stop();
   }
 
-  Future<void> resume() async => player.play();
+  Future<void> resume() async {
+    if (isTestMode) return;
+    await player.play();
+  }
 
   Future<void> stop() async {
     _fadeTimer?.cancel();
+    if (isTestMode) return;
     await player.stop();
     await _secondaryPlayer.stop();
   }
 
-  Future<void> seek(Duration position) async => player.seek(position);
+  Future<void> seek(Duration position) async {
+    if (isTestMode) return;
+    await player.seek(position);
+  }
 
   Future<void> setVolume(double volume) async {
     _volume = volume.clamp(0.0, 1.0);
+    if (isTestMode) return;
     await player.setVolume(_effectiveVolume());
   }
 

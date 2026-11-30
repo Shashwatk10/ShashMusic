@@ -95,19 +95,25 @@ class _TitleBarState extends State<TitleBar> {
 
             // Library tabs.
             Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(widget.tabs.length, (i) {
-                  final isActive = i == widget.currentTabIndex;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: _TabButton(
-                      label: widget.tabs[i],
-                      isActive: isActive,
-                      onTap: () => widget.onTabChanged(i),
-                    ),
-                  );
-                }),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(widget.tabs.length, (i) {
+                      final isActive = i == widget.currentTabIndex;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _TabButton(
+                          label: widget.tabs[i],
+                          isActive: isActive,
+                          onTap: () => widget.onTabChanged(i),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
               ),
             ),
 
