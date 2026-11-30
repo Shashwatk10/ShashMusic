@@ -262,24 +262,10 @@ class _ActiveBar extends StatelessWidget {
           ),
         ),
 
-        // Right controls: add-to-playlist, queue, volume.
+        // Right controls: volume.
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              icon: const Icon(Icons.playlist_add, size: 20),
-              tooltip: 'Add to playlist',
-              onPressed: () {
-                // TODO: Show playlist picker.
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.queue_music, size: 20),
-              tooltip: 'Queue',
-              onPressed: () {
-                // TODO: Open queue panel.
-              },
-            ),
             Icon(
               playback.volume == 0
                   ? Icons.volume_off

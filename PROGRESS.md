@@ -1,16 +1,9 @@
 # Shash Music — Progress
 
-## Status: Milestone 1 (Core) — Building & Opening
-
-### Done
-- Project initialized with GPL-3.0-only headers, `app_icon.ico`, `Runner.rc` branding.
-- `flutter pub get` resolved (`media_kit ^1.2.6`, `flutter_taglib ^1.6.0`, `window_manager ^0.5.2`, `sqlite3 ^2.7.4`, `smtc_windows ^1.1.0`, `provider ^6.1.4`).
-- Fixed all cross-file API mismatches (`theme.dart`, `audio_service.dart`, `library_service.dart`, `scanner_service.dart`, `playback_service.dart`, `database.dart`, `bottom_play_bar.dart`, `albums_view.dart`, `tracks_view.dart`).
-- `flutter analyze` has 0 errors and 0 warnings.
-- `flutter test` passes; `flutter build windows --debug` builds `shash_music.exe` and opens cleanly.
+## Status: Milestone 2 (Showpiece) — Starting
 
 ## Milestones
-- [ ] **1. Core**: project, window, logo icon, theme, quick audio check, scanner, database, Albums and Tracks, playback, queue, bottom bar. Close quits.
+- [x] **1. Core**: project, window, logo icon, theme, Win32 file/folder picker, scanner, database, Albums and Tracks (sorting, Play all, Shuffle, playback), queue, bottom bar, close-to-quit, unit tests.
 - [ ] **2. Showpiece**: Now Playing, fluid shader, wave seek bar, embedded lyrics, transitions.
 - [ ] **3. Library complete**: Artists, Folders, Playlists, detail and genre pages, all clicks in 5A, track menu, search, queue panel.
 - [ ] **4. Features**: settings, About, online lyrics, audio panel, equalizer, crossfade, tag editor, media keys, remaining system behavior.
@@ -20,7 +13,8 @@
 - **Audio**: `media_kit ^1.2.6` + `media_kit_libs_windows_audio` (libmpv).
 - **Database**: `sqlite3` directly in `%LOCALAPPDATA%\ShashMusic\library.db` (WAL mode, foreign keys).
 - **Tags**: `flutter_taglib ^1.6.0` (`TagLibFile.open`) for reading/writing tags and cover art.
-- **State**: `provider` (`ChangeNotifier` for settings, playback, queue; plain providers for library, scanner, audio, database).
+- **Platform**: `PlatformBridge` (`lib/platform/win32_platform_bridge.dart`) for Win32 file/folder dialogs, Recycle Bin, and Explorer reveal.
+- **State**: `provider` (`ChangeNotifier` for settings, playback, queue, scanner; plain providers for library, audio, database).
 - **Window**: `window_manager ^0.5.2` with hidden title bar, custom frame, and close-to-quit (`destroy()`).
 - **Theme**: Material 3 seeded from `#C2C1FF`, dark background `#141318`, central `Motion` system.
 
@@ -31,6 +25,8 @@ flutter run -d windows
 ```
 
 ## Next Step
-Complete Milestone 1 remaining features one at a time:
-1. Verify/wire Open File & Add Folder picker (`file_picker` or Win32 `IFileOpenDialog` via `win32`) + rescan refresh & progress indicator.
-2. Wire Playback from Albums/Tracks views (Play all, Shuffle, Sort/Order, row tap to play, close-to-quit test, unit tests for scanner/database/queue).
+Milestone 2:
+1. Shared `WaveSeekBar` widget (animated sine wave while playing, flat when paused, straight remainder).
+2. Color palette extraction from album art (pure Dart isolate) + Fluid fragment shader (`shaders/fluid_bg.frag`) + Calm gradient & user image backgrounds with ~800 ms cross-fade.
+3. Embedded lyrics parser (ID3 SYLT/USLT, Vorbis/FLAC, MP4, LRC timestamps, UTF-8/UTF-16) + timed/plain lyrics display + per-track lyrics control popup.
+4. `NowPlayingScreen` with Hero/rising transition from `BottomPlayBar` and fullscreen toggle.

@@ -2,7 +2,11 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/playback_service.dart';
+import 'package:shash_music/services/scanner_service.dart';
 
 /// Custom title bar with draggable area, library tabs, search, and
 /// window control buttons (minimize / maximize-restore / close).
@@ -137,17 +141,15 @@ class _TitleBarState extends State<TitleBar> {
             _TitleBarIconButton(
               icon: Icons.folder_open,
               tooltip: 'Open file',
-              onPressed: () {
-                // TODO: Open file picker.
-              },
-            ),
-            // Tag editor — hidden for now per spec.
-            // _TitleBarIconButton(icon: Icons.label, tooltip: 'Tag editor', onPressed: () {}),
-            _TitleBarIconButton(
-              icon: Icons.settings_outlined,
-              tooltip: 'Settings',
-              onPressed: () {
-                // TODO: Navigate to settings.
+              onPressed: () async {
+                final path = await PlatformBridge.instance.pickAudioFile();
+                if (path == null || !context.mounted) return;
+                final track = await context
+                    .read<ScannerService>()
+                    .readTrackMetadata(path);
+                if (track != null && context.mounted) {
+                  await context.read<PlaybackService>().play(track);
+                }
               },
             ),
             const SizedBox(width: 4),

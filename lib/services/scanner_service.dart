@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:shash_music/core/constants.dart';
 import 'package:shash_music/data/database.dart';
+import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/app_dirs.dart';
 import 'package:shash_music/services/settings_service.dart';
 
@@ -18,7 +19,7 @@ import 'package:shash_music/services/settings_service.dart';
 /// cover art, and upserts metadata into the database.
 ///
 /// Heavy work runs in an isolate so the UI stays responsive.
-class ScannerService {
+class ScannerService extends ChangeNotifier {
   ScannerService({
     required AppDatabase database,
     required AppDirs appDirs,
@@ -43,10 +44,12 @@ class ScannerService {
   Future<void> scan() async {
     if (_scanning) return;
     _scanning = true;
+    notifyListeners();
 
     final folders = _settings.libraryFolders;
     if (folders.isEmpty) {
       _scanning = false;
+      notifyListeners();
       return;
     }
 
@@ -78,6 +81,67 @@ class ScannerService {
       ));
     } finally {
       _scanning = false;
+      notifyListeners();
+    }
+  }
+
+  /// Reads metadata for a single file without requiring it to be in a library
+  /// folder, returning a [Track] ready for immediate playback.
+  Future<Track?> readTrackMetadata(String filePath) async {
+    final file = File(filePath);
+    if (!file.existsSync()) return null;
+    final stat = file.statSync();
+    final tag = TagLibFile.open(filePath);
+    if (tag == null) {
+      return Track(
+        id: 0,
+        title: p.basenameWithoutExtension(filePath),
+        artist: 'Unknown Artist',
+        duration: Duration.zero,
+        filePath: filePath,
+        fileSize: stat.size,
+        dateAdded: DateTime.now(),
+        dateModified: stat.modified,
+      );
+    }
+    try {
+      final rawTitle = tag.title.trim();
+      final rawArtist = tag.artist.trim();
+      final rawAlbum = tag.album.trim();
+      final rawGenre = tag.genre.trim();
+      String? coverPath;
+      final artwork = tag.coverData;
+      if (artwork != null && artwork.isNotEmpty) {
+        final hash = '${rawAlbum}_$rawArtist'.hashCode.toRadixString(16);
+        coverPath = p.join(_appDirs.coversDir, '$hash.jpg');
+        final coverFile = File(coverPath);
+        if (!coverFile.existsSync()) {
+          await coverFile.writeAsBytes(artwork);
+        }
+      }
+      return Track(
+        id: 0,
+        title: rawTitle.isNotEmpty
+            ? rawTitle
+            : p.basenameWithoutExtension(filePath),
+        artist: rawArtist.isNotEmpty ? rawArtist : 'Unknown Artist',
+        album: rawAlbum.isNotEmpty ? rawAlbum : null,
+        genre: rawGenre.isNotEmpty ? rawGenre : null,
+        year: tag.year > 0 ? tag.year : null,
+        trackNumber: tag.track > 0 ? tag.track : null,
+        duration: tag.duration,
+        filePath: filePath,
+        fileSize: stat.size,
+        bitrate: tag.bitrate > 0 ? tag.bitrate : null,
+        sampleRate: tag.sampleRate > 0 ? tag.sampleRate : null,
+        channels: tag.channels > 0 ? tag.channels : null,
+        codec: tag.format,
+        coverPath: coverPath,
+        dateAdded: DateTime.now(),
+        dateModified: stat.modified,
+      );
+    } finally {
+      tag.close();
     }
   }
 
@@ -175,8 +239,10 @@ class ScannerService {
     }
   }
 
+  @override
   void dispose() {
     _progressController.close();
+    super.dispose();
   }
 }
 

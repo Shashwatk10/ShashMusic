@@ -82,7 +82,7 @@ class DI {
         ChangeNotifierProvider<PlaybackService>.value(value: playbackService),
         ChangeNotifierProvider<QueueService>.value(value: queueService),
         Provider<LibraryService>.value(value: libraryService),
-        Provider<ScannerService>.value(value: scannerService),
+        ChangeNotifierProvider<ScannerService>.value(value: scannerService),
         Provider<AudioService>.value(value: audioService),
         Provider<AppDatabase>.value(value: database),
       ];

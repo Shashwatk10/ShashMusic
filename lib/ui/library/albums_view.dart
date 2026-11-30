@@ -5,8 +5,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/album.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
+import 'package:shash_music/services/playback_service.dart';
+import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
+import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/library/library_toolbar.dart';
 
 /// Grid view of album cards for the ALBUMS tab.
 class AlbumsView extends StatefulWidget {
@@ -17,84 +22,144 @@ class AlbumsView extends StatefulWidget {
 }
 
 class _AlbumsViewState extends State<AlbumsView> {
-  late Future<List<Album>> _albumsFuture;
+  List<Album> _albums = [];
+  bool _loading = true;
+  String _sortBy = 'Title';
+  bool _ascending = true;
+  late ScannerService _scanner;
+  bool _wasScanning = false;
 
   @override
   void initState() {
     super.initState();
+    _scanner = context.read<ScannerService>();
+    _wasScanning = _scanner.isScanning;
+    _scanner.addListener(_onScannerChanged);
     _loadAlbums();
   }
 
-  void _loadAlbums() {
-    _albumsFuture = context.read<LibraryService>().getAlbums();
+  @override
+  void dispose() {
+    _scanner.removeListener(_onScannerChanged);
+    super.dispose();
   }
 
-  void _rescan() {
-    context.read<ScannerService>().scan();
-    setState(_loadAlbums);
+  void _onScannerChanged() {
+    if (_wasScanning && !_scanner.isScanning) {
+      _loadAlbums();
+    }
+    _wasScanning = _scanner.isScanning;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadAlbums() async {
+    final list = await context.read<LibraryService>().getAlbums();
+    if (!mounted) return;
+    setState(() {
+      _albums = _sorted(list);
+      _loading = false;
+    });
+  }
+
+  List<Album> _sorted(List<Album> input) {
+    final list = List<Album>.from(input);
+    list.sort((a, b) {
+      final cmp = switch (_sortBy) {
+        'Artist' => (a.artist ?? '').toLowerCase().compareTo((b.artist ?? '').toLowerCase()),
+        'Year' => (a.year ?? 0).compareTo(b.year ?? 0),
+        'Track count' => a.trackCount.compareTo(b.trackCount),
+        _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      };
+      return _ascending ? cmp : -cmp;
+    });
+    return list;
+  }
+
+  Future<void> _rescan() async {
+    final settings = context.read<SettingsService>();
+    if (settings.libraryFolders.isEmpty) {
+      await _addFolderAndScan();
+      return;
+    }
+    await _scanner.scan();
+  }
+
+  Future<void> _addFolderAndScan() async {
+    final folder = await PlatformBridge.instance.pickFolder();
+    if (folder == null || !mounted) return;
+    context.read<SettingsService>().addLibraryFolder(folder);
+    await _scanner.scan();
+  }
+
+  Future<void> _playAll({bool shuffle = false}) async {
+    final tracks = await context.read<LibraryService>().getTracks();
+    if (tracks.isEmpty || !mounted) return;
+    final playback = context.read<PlaybackService>();
+    final queue = context.read<QueueService>();
+    if (shuffle) {
+      queue.shuffleMode = ShuffleMode.on;
+    }
+    await playback.playAll(tracks);
+    if (shuffle) {
+      queue.shuffle();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isScanning = context.watch<ScannerService>().isScanning;
 
     return Stack(
       children: [
         Column(
           children: [
-            // Toolbar.
-            _Toolbar(),
-
-            // Grid.
+            LibraryToolbar(
+              sortOptions: const ['Title', 'Artist', 'Year', 'Track count'],
+              selectedSort: _sortBy,
+              ascending: _ascending,
+              onPlayAll: () => _playAll(shuffle: false),
+              onShuffle: () => _playAll(shuffle: true),
+              onSortChanged: (v) => setState(() {
+                _sortBy = v;
+                _albums = _sorted(_albums);
+              }),
+              onOrderChanged: (asc) => setState(() {
+                _ascending = asc;
+                _albums = _sorted(_albums);
+              }),
+            ),
+            if (isScanning) const LinearProgressIndicator(minHeight: 2),
             Expanded(
-              child: FutureBuilder<List<Album>>(
-                future: _albumsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final albums = snapshot.data ?? [];
-                  if (albums.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'No albums found.\nAdd folders in Settings.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurface.withValues(alpha: 0.5),
-                          fontSize: 14,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _albums.isEmpty
+                      ? EmptyLibraryState(
+                          message: 'No albums found.\nAdd a music folder to scan.',
+                          onAddFolder: _addFolderAndScan,
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 200,
+                            mainAxisSpacing: 16,
+                            crossAxisSpacing: 16,
+                            childAspectRatio: 0.78,
+                          ),
+                          itemCount: _albums.length,
+                          itemBuilder: (context, index) =>
+                              _AlbumCard(album: _albums[index]),
                         ),
-                      ),
-                    );
-                  }
-
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 200,
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: 16,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemCount: albums.length,
-                    itemBuilder: (context, index) =>
-                        _AlbumCard(album: albums[index]),
-                  );
-                },
-              ),
             ),
           ],
         ),
-
-        // Floating rescan FAB.
         Positioned(
           bottom: 16,
           right: 16,
           child: FloatingActionButton.small(
             heroTag: 'rescan_albums',
             tooltip: 'Rescan library',
-            onPressed: _rescan,
+            onPressed: isScanning ? null : _rescan,
             child: const Icon(Icons.refresh),
           ),
         ),
@@ -102,101 +167,6 @@ class _AlbumsViewState extends State<AlbumsView> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Toolbar
-// ---------------------------------------------------------------------------
-
-class _Toolbar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          FilledButton.icon(
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: const Text('Play all'),
-            onPressed: () {
-              // TODO: Play all albums.
-            },
-          ),
-          const SizedBox(width: 8),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.shuffle, size: 18),
-            label: const Text('Shuffle'),
-            onPressed: () {
-              // TODO: Shuffle all.
-            },
-          ),
-          const Spacer(),
-          _SortDropdown(
-            label: 'Sort by',
-            items: const ['Title', 'Artist', 'Year', 'Date added'],
-          ),
-          const SizedBox(width: 8),
-          _SortDropdown(
-            label: 'Order',
-            items: const ['Ascending', 'Descending'],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Sort dropdown
-// ---------------------------------------------------------------------------
-
-class _SortDropdown extends StatefulWidget {
-  const _SortDropdown({required this.label, required this.items});
-
-  final String label;
-  final List<String> items;
-
-  @override
-  State<_SortDropdown> createState() => _SortDropdownState();
-}
-
-class _SortDropdownState extends State<_SortDropdown> {
-  late String _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.items.first;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${widget.label}: ',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        DropdownButton<String>(
-          value: _selected,
-          isDense: true,
-          underline: const SizedBox.shrink(),
-          style: Theme.of(context).textTheme.bodySmall,
-          items: widget.items
-              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _selected = v);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Album card
-// ---------------------------------------------------------------------------
 
 class _AlbumCard extends StatelessWidget {
   const _AlbumCard({required this.album});
@@ -212,17 +182,17 @@ class _AlbumCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
-        onTap: () {
-          // TODO: Navigate to album page.
+        onTap: () async {
+          final tracks =
+              await context.read<LibraryService>().getAlbumTracks(album.id);
+          if (tracks.isNotEmpty && context.mounted) {
+            await context.read<PlaybackService>().playAll(tracks);
+          }
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Cover.
-            Expanded(
-              child: _buildCover(colorScheme),
-            ),
-            // Title & subtitle.
+            Expanded(child: _buildCover(colorScheme)),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
               child: Column(
@@ -266,7 +236,8 @@ class _AlbumCard extends StatelessWidget {
       return Image.file(
         File(album.coverPath!),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _placeholder(cs),
+        cacheWidth: 300,
+        errorBuilder: (_, _, _) => _placeholder(cs),
       );
     }
     return _placeholder(cs);

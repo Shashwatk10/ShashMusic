@@ -5,8 +5,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
+import 'package:shash_music/services/playback_service.dart';
+import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
+import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/library/library_toolbar.dart';
 
 /// List/table view of tracks for the TRACKS tab.
 class TracksView extends StatefulWidget {
@@ -17,80 +22,143 @@ class TracksView extends StatefulWidget {
 }
 
 class _TracksViewState extends State<TracksView> {
-  late Future<List<Track>> _tracksFuture;
+  List<Track> _tracks = [];
+  bool _loading = true;
+  String _sortBy = 'Title';
+  bool _ascending = true;
+  late ScannerService _scanner;
+  bool _wasScanning = false;
 
   @override
   void initState() {
     super.initState();
+    _scanner = context.read<ScannerService>();
+    _wasScanning = _scanner.isScanning;
+    _scanner.addListener(_onScannerChanged);
     _loadTracks();
   }
 
-  void _loadTracks() {
-    _tracksFuture = context.read<LibraryService>().getTracks();
+  @override
+  void dispose() {
+    _scanner.removeListener(_onScannerChanged);
+    super.dispose();
   }
 
-  void _rescan() {
-    context.read<ScannerService>().scan();
-    setState(_loadTracks);
+  void _onScannerChanged() {
+    if (_wasScanning && !_scanner.isScanning) {
+      _loadTracks();
+    }
+    _wasScanning = _scanner.isScanning;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadTracks() async {
+    final list = await context.read<LibraryService>().getTracks();
+    if (!mounted) return;
+    setState(() {
+      _tracks = _sorted(list);
+      _loading = false;
+    });
+  }
+
+  List<Track> _sorted(List<Track> input) {
+    final list = List<Track>.from(input);
+    list.sort((a, b) {
+      final cmp = switch (_sortBy) {
+        'Artist' => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
+        'Album' => (a.album ?? '').toLowerCase().compareTo((b.album ?? '').toLowerCase()),
+        'Year' => (a.year ?? 0).compareTo(b.year ?? 0),
+        'Date added' => a.dateAdded.compareTo(b.dateAdded),
+        _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      };
+      return _ascending ? cmp : -cmp;
+    });
+    return list;
+  }
+
+  Future<void> _rescan() async {
+    final settings = context.read<SettingsService>();
+    if (settings.libraryFolders.isEmpty) {
+      await _addFolderAndScan();
+      return;
+    }
+    await _scanner.scan();
+  }
+
+  Future<void> _addFolderAndScan() async {
+    final folder = await PlatformBridge.instance.pickFolder();
+    if (folder == null || !mounted) return;
+    context.read<SettingsService>().addLibraryFolder(folder);
+    await _scanner.scan();
+  }
+
+  Future<void> _playAll({bool shuffle = false}) async {
+    if (_tracks.isEmpty) return;
+    final playback = context.read<PlaybackService>();
+    final queue = context.read<QueueService>();
+    if (shuffle) {
+      queue.shuffleMode = ShuffleMode.on;
+    }
+    await playback.playAll(_tracks);
+    if (shuffle) {
+      queue.shuffle();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isScanning = context.watch<ScannerService>().isScanning;
 
     return Stack(
       children: [
         Column(
           children: [
-            // Toolbar — mirrors AlbumsView.
-            _Toolbar(),
-
-            // Header row.
+            LibraryToolbar(
+              sortOptions: const ['Title', 'Artist', 'Album', 'Year', 'Date added'],
+              selectedSort: _sortBy,
+              ascending: _ascending,
+              onPlayAll: () => _playAll(shuffle: false),
+              onShuffle: () => _playAll(shuffle: true),
+              onSortChanged: (v) => setState(() {
+                _sortBy = v;
+                _tracks = _sorted(_tracks);
+              }),
+              onOrderChanged: (asc) => setState(() {
+                _ascending = asc;
+                _tracks = _sorted(_tracks);
+              }),
+            ),
+            if (isScanning) const LinearProgressIndicator(minHeight: 2),
             _HeaderRow(),
-
-            // Track list.
             Expanded(
-              child: FutureBuilder<List<Track>>(
-                future: _tracksFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final tracks = snapshot.data ?? [];
-                  if (tracks.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'No tracks found.\nAdd folders in Settings.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: colorScheme.onSurface.withValues(alpha: 0.5),
-                          fontSize: 14,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _tracks.isEmpty
+                      ? EmptyLibraryState(
+                          message: 'No tracks found.\nAdd a music folder to scan.',
+                          onAddFolder: _addFolderAndScan,
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 72),
+                          itemCount: _tracks.length,
+                          itemExtent: 52,
+                          itemBuilder: (context, index) => _TrackRow(
+                            track: _tracks[index],
+                            onTap: () => context
+                                .read<PlaybackService>()
+                                .playAll(_tracks, startIndex: index),
+                          ),
                         ),
-                      ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    itemCount: tracks.length,
-                    itemExtent: 52,
-                    itemBuilder: (context, index) =>
-                        _TrackRow(track: tracks[index]),
-                  );
-                },
-              ),
             ),
           ],
         ),
-
-        // Floating rescan FAB.
         Positioned(
           bottom: 16,
           right: 16,
           child: FloatingActionButton.small(
             heroTag: 'rescan_tracks',
             tooltip: 'Rescan library',
-            onPressed: _rescan,
+            onPressed: isScanning ? null : _rescan,
             child: const Icon(Icons.refresh),
           ),
         ),
@@ -98,97 +166,6 @@ class _TracksViewState extends State<TracksView> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Toolbar (same as AlbumsView)
-// ---------------------------------------------------------------------------
-
-class _Toolbar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          FilledButton.icon(
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: const Text('Play all'),
-            onPressed: () {
-              // TODO: Play all tracks.
-            },
-          ),
-          const SizedBox(width: 8),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.shuffle, size: 18),
-            label: const Text('Shuffle'),
-            onPressed: () {
-              // TODO: Shuffle all.
-            },
-          ),
-          const Spacer(),
-          _SortDropdown(
-            label: 'Sort by',
-            items: const ['Title', 'Artist', 'Album', 'Year', 'Date added'],
-          ),
-          const SizedBox(width: 8),
-          _SortDropdown(
-            label: 'Order',
-            items: const ['Ascending', 'Descending'],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SortDropdown extends StatefulWidget {
-  const _SortDropdown({required this.label, required this.items});
-
-  final String label;
-  final List<String> items;
-
-  @override
-  State<_SortDropdown> createState() => _SortDropdownState();
-}
-
-class _SortDropdownState extends State<_SortDropdown> {
-  late String _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.items.first;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${widget.label}: ',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        DropdownButton<String>(
-          value: _selected,
-          isDense: true,
-          underline: const SizedBox.shrink(),
-          style: Theme.of(context).textTheme.bodySmall,
-          items: widget.items
-              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) setState(() => _selected = v);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Header row
-// ---------------------------------------------------------------------------
 
 class _HeaderRow extends StatelessWidget {
   @override
@@ -211,27 +188,24 @@ class _HeaderRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const SizedBox(width: 48), // cover placeholder
+          const SizedBox(width: 48),
           Expanded(flex: 3, child: Text('Title', style: style)),
           Expanded(flex: 2, child: Text('Artists', style: style)),
           Expanded(flex: 2, child: Text('Album', style: style)),
           Expanded(flex: 1, child: Text('Genres', style: style)),
           SizedBox(width: 50, child: Text('Year', style: style)),
-          const SizedBox(width: 40), // menu column
+          const SizedBox(width: 40),
         ],
       ),
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Track row (52 px)
-// ---------------------------------------------------------------------------
-
 class _TrackRow extends StatelessWidget {
-  const _TrackRow({required this.track});
+  const _TrackRow({required this.track, required this.onTap});
 
   final Track track;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -239,14 +213,11 @@ class _TrackRow extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return InkWell(
-      onTap: () {
-        // TODO: Play this track.
-      },
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            // Small cover (40x40).
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: SizedBox(
@@ -256,7 +227,6 @@ class _TrackRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            // Title.
             Expanded(
               flex: 3,
               child: Text(
@@ -266,7 +236,6 @@ class _TrackRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            // Artist.
             Expanded(
               flex: 2,
               child: Text(
@@ -278,7 +247,6 @@ class _TrackRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            // Album.
             Expanded(
               flex: 2,
               child: Text(
@@ -288,7 +256,6 @@ class _TrackRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            // Genre.
             Expanded(
               flex: 1,
               child: Text(
@@ -298,7 +265,6 @@ class _TrackRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            // Year.
             SizedBox(
               width: 50,
               child: Text(
@@ -306,15 +272,31 @@ class _TrackRow extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             ),
-            // Three-dot menu.
             SizedBox(
               width: 40,
-              child: IconButton(
+              child: PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, size: 18),
                 tooltip: 'More options',
-                onPressed: () {
-                  // TODO: Show track menu.
+                onSelected: (value) async {
+                  final queue = context.read<QueueService>();
+                  switch (value) {
+                    case 'play_next':
+                      queue.addNext(track);
+                    case 'add_queue':
+                      queue.addToQueue(track);
+                    case 'show_folder':
+                      await PlatformBridge.instance
+                          .showInFileManager(track.filePath);
+                  }
                 },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'play_next', child: Text('Play next')),
+                  PopupMenuItem(
+                      value: 'add_queue', child: Text('Add to now playing')),
+                  PopupMenuItem(
+                      value: 'show_folder',
+                      child: Text('Show in file manager')),
+                ],
               ),
             ),
           ],
@@ -328,7 +310,8 @@ class _TrackRow extends StatelessWidget {
       return Image.file(
         File(track.coverPath!),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _placeholder(cs),
+        cacheWidth: 80,
+        errorBuilder: (_, _, _) => _placeholder(cs),
       );
     }
     return _placeholder(cs);
