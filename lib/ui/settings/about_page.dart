@@ -109,19 +109,19 @@ class AboutPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.code),
                 title: const Text('GitHub'),
-                subtitle: const Text(AppConstants.githubUrl),
+                subtitle: const Text(AppConstants.repoUrl),
                 trailing: IconButton(
                   icon: const Icon(Icons.copy, size: 18),
                   tooltip: 'Copy link',
                   onPressed: () {
                     Clipboard.setData(
-                        const ClipboardData(text: AppConstants.githubUrl));
+                        const ClipboardData(text: AppConstants.repoUrl));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Copied GitHub URL')),
                     );
                   },
                 ),
-                onTap: () => _openUrl(context, AppConstants.githubUrl),
+                onTap: () => _openUrl(context, AppConstants.repoUrl),
               ),
               ListTile(
                 leading: const Icon(Icons.gavel_outlined),

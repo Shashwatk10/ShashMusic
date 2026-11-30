@@ -12,6 +12,7 @@ class AppConstants {
   static const String version = '0.1.0';
   static const String author = 'Shashwat Kushwaha';
   static const String githubUrl = 'https://github.com/Shashwatk10';
+  static const String repoUrl = 'https://github.com/Shashwatk10/ShashMusic';
   static const String license = 'GPL-3.0-only';
 
   // ── Layout ────────────────────────────────────────────────────────────

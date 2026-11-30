@@ -2,6 +2,7 @@
 reference/
 build/
 .dart_tool/
+shash-music-final-prompt.md
 
 # Flutter/Dart
 .dart_tool/
@@ -24,6 +25,8 @@ windows/flutter/ephemeral/
 *.g.dart
 *.freezed.dart
 *.mocks.dart
+.flutter-plugins-dependencies
+*.locked
 
 # OS
 Thumbs.db
