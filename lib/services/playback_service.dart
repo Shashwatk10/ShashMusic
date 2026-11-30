@@ -77,6 +77,16 @@ class PlaybackService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> playAt(int index) async {
+    if (index < 0 || index >= _queue.queue.length) return;
+    _queue.setQueue(_queue.queue, startIndex: index);
+    final track = _queue.currentTrack;
+    if (track != null) {
+      await _audio.play(track.filePath);
+    }
+    notifyListeners();
+  }
+
   Future<void> playNext() async {
     if (_queue.next()) {
       final track = _queue.currentTrack;

@@ -8,6 +8,7 @@ import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
+import 'package:shash_music/ui/widgets/queue_dialog.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
 /// Bottom playback bar (96 px tall) docked at the bottom of [AppShell].
@@ -235,10 +236,15 @@ class _ActiveBar extends StatelessWidget {
           ),
         ),
 
-        // Right controls: volume.
+        // Right controls: queue and volume.
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            IconButton(
+              icon: const Icon(Icons.queue_music, size: 20),
+              tooltip: 'Playlist',
+              onPressed: () => QueueDialog.show(context),
+            ),
             Icon(
               playback.volume == 0
                   ? Icons.volume_off

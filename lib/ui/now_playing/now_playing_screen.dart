@@ -21,6 +21,7 @@ import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/now_playing/lyrics_panel.dart';
 import 'package:shash_music/ui/now_playing/lyrics_view.dart';
 import 'package:shash_music/ui/now_playing/now_playing_background.dart';
+import 'package:shash_music/ui/widgets/queue_dialog.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
 /// Full-screen Now Playing view with fluid shader background, embedded lyrics,
@@ -182,8 +183,35 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             ),
                             const SizedBox(height: 16),
 
-                            // Cover + track metadata
-                            if (track != null) _TrackHeader(track: track),
+                            // Cover + track metadata + Queue button
+                            if (track != null)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Expanded(child: _TrackHeader(track: track)),
+                                  const SizedBox(width: 12),
+                                  Material(
+                                    color: Colors.black.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () => QueueDialog.show(context),
+                                      child: const Tooltip(
+                                        message: 'Playlist',
+                                        child: SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: Icon(
+                                            Icons.queue_music,
+                                            color: Colors.white,
+                                            size: 22,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             const SizedBox(height: 20),
 
                             // Shared WaveSeekBar
