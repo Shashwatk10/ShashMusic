@@ -3,7 +3,6 @@
 
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
-import 'package:smtc_windows/smtc_windows.dart';
 
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/services/app_dirs.dart';
@@ -48,11 +47,6 @@ class DI {
     final appDirs = AppDirs();
     await appDirs.initialize();
     AppLogger.initialize(appDirs.logFile);
-    try {
-      await SMTCWindows.initialize();
-    } catch (e, st) {
-      AppLogger.log('SMTCWindows.initialize failed', e, st);
-    }
 
     final database = AppDatabase(appDirs.dbPath);
 
@@ -68,7 +62,6 @@ class DI {
       database: database,
       settingsService: settingsService,
     );
-    await playbackService.restoreState();
 
     final libraryService = LibraryService(database: database);
 

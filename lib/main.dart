@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright 2026 Shashwat Kushwaha
+// Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -16,8 +17,27 @@ import 'package:shash_music/services/app_logger.dart';
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-
   await windowManager.ensureInitialized();
+
+  final di = await DI.initialize();
+
+  FlutterError.onError = (details) {
+    AppLogger.log('FlutterError', details.exception, details.stack);
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AppLogger.log('Unhandled platform error', error, stack);
+    return true;
+  };
+
+  // Start the widget tree BEFORE showing the window so the first painted frame
+  // is already dark (#141318) and never flashes or hangs on a white screen.
+  runApp(
+    MultiProvider(
+      providers: di.providers,
+      child: const ShashMusicApp(),
+    ),
+  );
 
   const windowOptions = WindowOptions(
     size: Size(1440, 900),
@@ -32,30 +52,18 @@ void main(List<String> args) async {
     await windowManager.focus();
   });
 
-  final di = await DI.initialize();
-
-  FlutterError.onError = (details) {
-    AppLogger.log('FlutterError', details.exception, details.stack);
-    FlutterError.presentError(details);
-  };
-  PlatformDispatcher.instance.onError = (error, stack) {
-    AppLogger.log('Unhandled platform error', error, stack);
-    return true;
-  };
-
+  // Restore queue/volume or open CLI file asynchronously after UI is visible.
   if (args.isNotEmpty && File(args.first).existsSync()) {
-    final track = await di.scannerService.readTrackMetadata(args.first);
-    if (track != null) {
-      await di.playbackService.play(track);
+    unawaited(() async {
+      final track = await di.scannerService.readTrackMetadata(args.first);
+      if (track != null) {
+        await di.playbackService.play(track);
+      }
+    }());
+  } else {
+    unawaited(di.playbackService.restoreState());
+    if (di.settingsService.refreshOnLaunch) {
+      unawaited(di.scannerService.scan());
     }
-  } else if (di.settingsService.refreshOnLaunch) {
-    di.scannerService.scan();
   }
-
-  runApp(
-    MultiProvider(
-      providers: di.providers,
-      child: const ShashMusicApp(),
-    ),
-  );
 }
