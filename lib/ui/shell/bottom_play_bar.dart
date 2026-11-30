@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
+import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
 /// Bottom playback bar (96 px tall) docked at the bottom of [AppShell].
 ///
@@ -71,16 +72,6 @@ class _ActiveBar extends StatelessWidget {
 
   final PlaybackService playback;
   final QueueService queue;
-
-  String _formatDuration(Duration d) {
-    final hours = d.inHours;
-    final minutes = d.inMinutes.remainder(60);
-    final seconds = d.inSeconds.remainder(60);
-    if (hours > 0) {
-      return '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-  }
 
   String _formatLine(Track t) {
     final codec = t.codec ?? 'Unknown';
@@ -218,44 +209,11 @@ class _ActiveBar extends StatelessWidget {
               // Seek bar.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    Text(
-                      _formatDuration(playback.position),
-                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-                    ),
-                    Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 6),
-                          overlayShape: const RoundSliderOverlayShape(
-                              overlayRadius: 12),
-                        ),
-                        child: Slider(
-                          value: playback.position.inMilliseconds
-                              .toDouble()
-                              .clamp(
-                                  0,
-                                  playback.duration.inMilliseconds
-                                      .toDouble()
-                                      .clamp(1, double.infinity)),
-                          max: playback.duration.inMilliseconds
-                              .toDouble()
-                              .clamp(1, double.infinity),
-                          onChanged: (v) {
-                            playback
-                                .seekTo(Duration(milliseconds: v.toInt()));
-                          },
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _formatDuration(playback.duration),
-                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-                    ),
-                  ],
+                child: WaveSeekBar(
+                  position: playback.position,
+                  duration: playback.duration,
+                  isPlaying: playback.isPlaying,
+                  onSeek: playback.seekTo,
                 ),
               ),
             ],
