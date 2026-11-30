@@ -65,3 +65,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+  shaders:
+    - shaders/fluid_bg.frag

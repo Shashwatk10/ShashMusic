@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
+import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
 /// Bottom playback bar (96 px tall) docked at the bottom of [AppShell].
@@ -94,20 +95,33 @@ class _ActiveBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    void openNowPlaying() {
+      Navigator.of(context).push(NowPlayingScreen.route(context));
+    }
+
     return Row(
       children: [
         // Album cover — flush left, 96x96.
-        _CoverImage(coverPath: track.coverPath),
+        GestureDetector(
+          onTap: openNowPlaying,
+          child: Hero(
+            tag: 'now_playing_cover',
+            child: _CoverImage(coverPath: track.coverPath),
+          ),
+        ),
 
         const SizedBox(width: 12),
 
         // Track info column.
         Expanded(
           flex: 2,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: openNowPlaying,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Text(
                 track.title,
                 style: theme.textTheme.titleSmall?.copyWith(
@@ -136,6 +150,7 @@ class _ActiveBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ],
+          ),
           ),
         ),
 
