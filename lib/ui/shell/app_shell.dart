@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/shell/title_bar.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 import 'package:shash_music/ui/library/albums_view.dart';
@@ -39,6 +41,38 @@ class _AppShellState extends State<AppShell> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstLaunch());
+  }
+
+  Future<void> _checkFirstLaunch() async {
+    final settings = context.read<SettingsService>();
+    if (!settings.isFirstLaunch || !mounted) return;
+    await settings.markFirstLaunchDone();
+    if (!mounted) return;
+    final enable = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Find missing lyrics online?'),
+        content: const Text(
+          'When a song has no embedded lyrics, Shash Music can look them up on lrclib.net.\n\n'
+          'To do this, only the track title, artist, album and duration are sent to lrclib.net. '
+          'No personal data is collected, and turning this off disables all network requests.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep offline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Enable online lyrics'),
+          ),
+        ],
+      ),
+    );
+    if (enable != null && mounted) {
+      settings.onlineLyricsEnabled = enable;
+    }
   }
 
   @override

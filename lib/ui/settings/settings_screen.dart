@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shash_music/core/theme.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/settings/about_page.dart';
@@ -194,6 +195,16 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   value: settings.onlineLyricsEnabled,
                   onChanged: (v) => settings.onlineLyricsEnabled = v,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: const Text('Clear downloaded lyrics'),
+                  onTap: () {
+                    context.read<LrclibService>().clearCache();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Cleared downloaded lyrics cache')),
+                    );
+                  },
                 ),
 
                 const SizedBox(height: 16),

@@ -8,6 +8,7 @@ import 'package:shash_music/data/database.dart';
 import 'package:shash_music/services/app_dirs.dart';
 import 'package:shash_music/services/audio_service.dart';
 import 'package:shash_music/services/library_service.dart';
+import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
@@ -27,6 +28,7 @@ class DI {
     required this.queueService,
     required this.libraryService,
     required this.scannerService,
+    required this.lrclibService,
   });
 
   final AppDirs appDirs;
@@ -37,6 +39,7 @@ class DI {
   final QueueService queueService;
   final LibraryService libraryService;
   final ScannerService scannerService;
+  final LrclibService lrclibService;
 
   /// Creates and wires up every service.
   static Future<DI> initialize() async {
@@ -64,6 +67,8 @@ class DI {
       settingsService: settingsService,
     );
 
+    final lrclibService = LrclibService(appDirs.lyricsDbPath);
+
     return DI._(
       appDirs: appDirs,
       database: database,
@@ -73,6 +78,7 @@ class DI {
       queueService: queueService,
       libraryService: libraryService,
       scannerService: scannerService,
+      lrclibService: lrclibService,
     );
   }
 
@@ -85,5 +91,6 @@ class DI {
         ChangeNotifierProvider<ScannerService>.value(value: scannerService),
         Provider<AudioService>.value(value: audioService),
         Provider<AppDatabase>.value(value: database),
+        Provider<LrclibService>.value(value: lrclibService),
       ];
 }

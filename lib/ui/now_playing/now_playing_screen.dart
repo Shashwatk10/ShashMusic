@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
@@ -14,7 +13,7 @@ import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
-import 'package:shash_music/services/lyrics_parser.dart';
+import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/settings_service.dart';
@@ -85,7 +84,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     _lyrics = null;
 
     final path = track.filePath;
-    final parsed = await Isolate.run(() => LyricsParser.extractFromFile(path));
+    final onlineEnabled = context.read<SettingsService>().onlineLyricsEnabled;
+    final lrclib = context.read<LrclibService>();
+    final parsed = await lrclib.resolveLyrics(
+      track,
+      onlineEnabled: onlineEnabled,
+    );
     if (!mounted || _loadedLyricsPath != path) return;
     setState(() => _lyrics = parsed);
   }
