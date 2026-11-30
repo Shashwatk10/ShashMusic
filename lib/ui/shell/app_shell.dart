@@ -7,7 +7,9 @@ import 'package:shash_music/ui/shell/title_bar.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 import 'package:shash_music/ui/library/albums_view.dart';
 import 'package:shash_music/ui/library/tracks_view.dart';
-import 'package:shash_music/ui/library/placeholder_view.dart';
+import 'package:shash_music/ui/library/artists_view.dart';
+import 'package:shash_music/ui/library/folders_view.dart';
+import 'package:shash_music/ui/library/playlists_view.dart';
 
 /// The tabs shown in the title bar.
 const List<String> kLibraryTabs = [
@@ -31,6 +33,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WindowListener {
   int _currentTabIndex = 0;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -44,56 +47,49 @@ class _AppShellState extends State<AppShell> with WindowListener {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // WindowListener — close always quits, no tray / hide behavior.
-  // ---------------------------------------------------------------------------
-
   @override
   void onWindowClose() async {
     await windowManager.destroy();
   }
 
-  // ---------------------------------------------------------------------------
-  // Tab body
-  // ---------------------------------------------------------------------------
-
   Widget _buildBody() {
     switch (_currentTabIndex) {
       case 0:
-        return const AlbumsView();
+        return AlbumsView(searchQuery: _searchQuery);
       case 1:
-        return const TracksView();
+        return TracksView(searchQuery: _searchQuery);
       case 2:
+        return ArtistsView(searchQuery: _searchQuery);
       case 3:
+        return const FoldersView();
       case 4:
-        return const PlaceholderView();
+        return const PlaylistsView();
       default:
-        return const AlbumsView();
+        return AlbumsView(searchQuery: _searchQuery);
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Column(
         children: [
-          // Custom title bar with tabs.
           TitleBar(
             currentTabIndex: _currentTabIndex,
             tabs: kLibraryTabs,
             onTabChanged: (index) {
               setState(() => _currentTabIndex = index);
             },
+            onSearchChanged: (q) {
+              setState(() => _searchQuery = q);
+            },
           ),
-
-          // Main content area.
-          Expanded(child: _buildBody()),
-
-          // Bottom playback bar — fixed 96 px.
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: _buildBody(),
+            ),
+          ),
           const SizedBox(
             height: 96,
             child: BottomPlayBar(),

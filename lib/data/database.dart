@@ -364,6 +364,52 @@ class AppDatabase {
     return getTracksByArtist(rows.first['name'] as String);
   }
 
+  Album? getAlbumByTitle(String title) {
+    final rows = _db.select('''
+      SELECT a.*, COUNT(t.id) AS track_count
+      FROM albums a
+      LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+      WHERE a.title = ?
+      GROUP BY a.id
+      LIMIT 1
+    ''', [title]);
+    return rows.isEmpty ? null : _mapAlbum(rows.first);
+  }
+
+  Artist? getArtistByName(String name) {
+    final rows = _db.select('''
+      SELECT ar.*,
+             COUNT(DISTINCT t.id)    AS track_count,
+             COUNT(DISTINCT t.album) AS album_count
+      FROM artists ar
+      LEFT JOIN tracks t ON t.artist = ar.name
+      WHERE ar.name = ?
+      GROUP BY ar.id
+      LIMIT 1
+    ''', [name]);
+    return rows.isEmpty ? null : _mapArtist(rows.first);
+  }
+
+  List<Track> getTracksByGenre(String genre) {
+    final rows = _db.select(
+      'SELECT * FROM tracks WHERE genre LIKE ? ORDER BY album, disc_number, track_number',
+      ['%$genre%'],
+    );
+    return rows.map(_mapTrack).toList();
+  }
+
+  List<Album> getAlbumsByGenre(String genre) {
+    final rows = _db.select('''
+      SELECT a.*, COUNT(t.id) AS track_count
+      FROM albums a
+      INNER JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+      WHERE t.genre LIKE ?
+      GROUP BY a.id
+      ORDER BY a.title COLLATE NOCASE
+    ''', ['%$genre%']);
+    return rows.map(_mapAlbum).toList();
+  }
+
   // ---------------------------------------------------------------------------
   // Playlist queries & mutations
   // ---------------------------------------------------------------------------

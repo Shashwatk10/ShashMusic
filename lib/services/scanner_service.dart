@@ -85,6 +85,12 @@ class ScannerService extends ChangeNotifier {
     }
   }
 
+  /// Re-reads tags and cover art for a single [filePath] and updates the DB.
+  Future<void> refreshFile(String filePath) async {
+    await _processFile(filePath);
+    notifyListeners();
+  }
+
   /// Reads metadata for a single file without requiring it to be in a library
   /// folder, returning a [Track] ready for immediate playback.
   Future<Track?> readTrackMetadata(String filePath) async {

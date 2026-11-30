@@ -1,11 +1,11 @@
 # Shash Music — Progress
 
-## Status: Milestone 3 (Library complete) — Starting
+## Status: Milestone 4 (Features) — Starting
 
 ## Milestones
 - [x] **1. Core**: project, window, logo icon, theme, Win32 file/folder picker, scanner, database, Albums and Tracks (sorting, Play all, Shuffle, playback), queue, bottom bar, close-to-quit, unit tests.
 - [x] **2. Showpiece**: Now Playing (`NowPlayingScreen`), rising/Hero transition, `WaveSeekBar`, fluid fragment shader (`shaders/fluid_bg.frag`) + `PaletteService` + gradient/image backgrounds, embedded lyrics parser (`SYLT`/`USLT`/Vorbis/MP4/LRC) + `LyricsView` + `LyricsControlPanel`, fullscreen toggle.
-- [ ] **3. Library complete**: Artists, Folders, Playlists, detail and genre pages, all clicks in 5A, track menu, search, queue panel.
+- [x] **3. Library complete**: `ArtistsView`, `FoldersView`, `PlaylistsView` (Liked, History, create, M3U import/export), `AlbumPage`, `ArtistGenrePage`, `QueueDialog`, full `TrackMenu` (Play next, Add to queue, Add to playlist, Show album/artist, Show in file manager, File info, Refresh, Delete to Recycle Bin), `ArtistLinks` & 5A navigation, live TitleBar search.
 - [ ] **4. Features**: settings, About, online lyrics, audio panel, equalizer, crossfade, tag editor, media keys, remaining system behavior.
 - [ ] **5. Polish**: motion, resizing, every display size, performance, section 13 checks.
 
@@ -24,7 +24,8 @@ flutter run -d windows
 ```
 
 ## Next Step
-Milestone 3:
-1. Queue panel (`QueueDialog`) wired from `BottomPlayBar` and `NowPlayingScreen` (`+` add to playlist & queue button).
-2. Full Track Menu (Play next, Add to now playing, Add to playlist, Show album, Show artist, Show in file manager, File information, Refresh, Delete to Recycle Bin) + shared click/link helper for 5A (Artist, Album, Genre links, selection checkboxes).
-3. Artists tab, Artist/Genre detail page, Album detail page (`07-album-page.png`), Folders tab, Playlists tab (Liked, History, create/edit/M3U import/export), and TitleBar search filtering.
+Milestone 4:
+1. Settings screen (`SettingsScreen` + `AboutPage` showing `LICENSE`, `TERMS.md`, `PRIVACY.md`, `THIRD_PARTY_LICENSES`), Accent/Theme/Font dialogs.
+2. Online lyrics (`LrclibService` using `dart:io` `HttpClient` to `https://lrclib.net/api/get`, `lyrics.db` SQLite cache, 7-day not-found TTL, first-launch prompt, Clear downloaded lyrics).
+3. Audio panel (speed, pitch, volume boost, crossfade dual-player, ReplayGain, exclusive audio, 10-band EQ, sleep timer).
+4. Tag editor (safe copy-and-swap writes), SMTC / media keys (`smtc_windows`), restore queue/position/volume on launch, file logging.

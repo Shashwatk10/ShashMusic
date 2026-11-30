@@ -12,10 +12,13 @@ import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
+import 'package:shash_music/ui/library/track_menu.dart';
 
 /// List/table view of tracks for the TRACKS tab.
 class TracksView extends StatefulWidget {
-  const TracksView({super.key});
+  const TracksView({super.key, this.searchQuery = ''});
+
+  final String searchQuery;
 
   @override
   State<TracksView> createState() => _TracksViewState();
@@ -62,7 +65,16 @@ class _TracksViewState extends State<TracksView> {
   }
 
   List<Track> _sorted(List<Track> input) {
-    final list = List<Track>.from(input);
+    final q = widget.searchQuery.trim().toLowerCase();
+    final list = q.isEmpty
+        ? List<Track>.from(input)
+        : input
+            .where((t) =>
+                t.title.toLowerCase().contains(q) ||
+                t.artist.toLowerCase().contains(q) ||
+                (t.album ?? '').toLowerCase().contains(q) ||
+                (t.genre ?? '').toLowerCase().contains(q))
+            .toList();
     list.sort((a, b) {
       final cmp = switch (_sortBy) {
         'Artist' => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
@@ -108,6 +120,7 @@ class _TracksViewState extends State<TracksView> {
   @override
   Widget build(BuildContext context) {
     final isScanning = context.watch<ScannerService>().isScanning;
+    final visible = _sorted(_tracks);
 
     return Stack(
       children: [
@@ -133,20 +146,21 @@ class _TracksViewState extends State<TracksView> {
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _tracks.isEmpty
+                  : visible.isEmpty
                       ? EmptyLibraryState(
                           message: 'No tracks found.\nAdd a music folder to scan.',
                           onAddFolder: _addFolderAndScan,
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.only(bottom: 72),
-                          itemCount: _tracks.length,
+                          itemCount: visible.length,
                           itemExtent: 52,
                           itemBuilder: (context, index) => _TrackRow(
-                            track: _tracks[index],
+                            track: visible[index],
                             onTap: () => context
                                 .read<PlaybackService>()
-                                .playAll(_tracks, startIndex: index),
+                                .playAll(visible, startIndex: index),
+                            onChanged: _loadTracks,
                           ),
                         ),
             ),
@@ -202,10 +216,15 @@ class _HeaderRow extends StatelessWidget {
 }
 
 class _TrackRow extends StatelessWidget {
-  const _TrackRow({required this.track, required this.onTap});
+  const _TrackRow({
+    required this.track,
+    required this.onTap,
+    required this.onChanged,
+  });
 
   final Track track;
   final VoidCallback onTap;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -214,6 +233,24 @@ class _TrackRow extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onSecondaryTapDown: (d) => showTrackContextMenu(
+        context: context,
+        track: track,
+        globalPosition: d.globalPosition,
+        onDeleted: onChanged,
+        onRefreshed: onChanged,
+      ),
+      onLongPress: () {
+        final box = context.findRenderObject() as RenderBox?;
+        final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+        showTrackContextMenu(
+          context: context,
+          track: track,
+          globalPosition: pos,
+          onDeleted: onChanged,
+          onRefreshed: onChanged,
+        );
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
@@ -238,31 +275,41 @@ class _TrackRow extends StatelessWidget {
             ),
             Expanded(
               flex: 2,
-              child: Text(
-                track.artist,
+              child: ArtistLinks(
+                artists: track.artist,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.primary,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             Expanded(
               flex: 2,
-              child: Text(
-                track.album ?? '',
-                style: theme.textTheme.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: InkWell(
+                onTap: MetadataNavigation.isUnknown(track.album)
+                    ? null
+                    : () => MetadataNavigation.openAlbumByName(
+                        context, track.album),
+                child: Text(
+                  track.album ?? '',
+                  style: theme.textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             Expanded(
               flex: 1,
-              child: Text(
-                track.genre ?? '',
-                style: theme.textTheme.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: InkWell(
+                onTap: MetadataNavigation.isUnknown(track.genre)
+                    ? null
+                    : () =>
+                        MetadataNavigation.openGenre(context, track.genre!),
+                child: Text(
+                  track.genre ?? '',
+                  style: theme.textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             SizedBox(
@@ -274,29 +321,21 @@ class _TrackRow extends StatelessWidget {
             ),
             SizedBox(
               width: 40,
-              child: PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, size: 18),
-                tooltip: 'More options',
-                onSelected: (value) async {
-                  final queue = context.read<QueueService>();
-                  switch (value) {
-                    case 'play_next':
-                      queue.addNext(track);
-                    case 'add_queue':
-                      queue.addToQueue(track);
-                    case 'show_folder':
-                      await PlatformBridge.instance
-                          .showInFileManager(track.filePath);
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'play_next', child: Text('Play next')),
-                  PopupMenuItem(
-                      value: 'add_queue', child: Text('Add to now playing')),
-                  PopupMenuItem(
-                      value: 'show_folder',
-                      child: Text('Show in file manager')),
-                ],
+              child: Builder(
+                builder: (btnCtx) => IconButton(
+                  icon: const Icon(Icons.more_vert, size: 18),
+                  tooltip: 'More options',
+                  onPressed: () {
+                    final box = btnCtx.findRenderObject() as RenderBox;
+                    showTrackContextMenu(
+                      context: context,
+                      track: track,
+                      globalPosition: box.localToGlobal(Offset.zero),
+                      onDeleted: onChanged,
+                      onRefreshed: onChanged,
+                    );
+                  },
+                ),
               ),
             ),
           ],

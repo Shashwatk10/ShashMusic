@@ -16,11 +16,13 @@ class TitleBar extends StatefulWidget {
     required this.currentTabIndex,
     required this.tabs,
     required this.onTabChanged,
+    this.onSearchChanged,
   });
 
   final int currentTabIndex;
   final List<String> tabs;
   final ValueChanged<int> onTabChanged;
+  final ValueChanged<String>? onSearchChanged;
 
   @override
   State<TitleBar> createState() => _TitleBarState();
@@ -113,6 +115,7 @@ class _TitleBarState extends State<TitleBar> {
               width: 180,
               height: 28,
               child: TextField(
+                onChanged: widget.onSearchChanged,
                 style: theme.textTheme.bodySmall,
                 decoration: InputDecoration(
                   hintText: 'Search…',

@@ -11,11 +11,14 @@ import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 
 /// Grid view of album cards for the ALBUMS tab.
 class AlbumsView extends StatefulWidget {
-  const AlbumsView({super.key});
+  const AlbumsView({super.key, this.searchQuery = ''});
+
+  final String searchQuery;
 
   @override
   State<AlbumsView> createState() => _AlbumsViewState();
@@ -62,7 +65,14 @@ class _AlbumsViewState extends State<AlbumsView> {
   }
 
   List<Album> _sorted(List<Album> input) {
-    final list = List<Album>.from(input);
+    final q = widget.searchQuery.trim().toLowerCase();
+    final list = q.isEmpty
+        ? List<Album>.from(input)
+        : input
+            .where((a) =>
+                a.title.toLowerCase().contains(q) ||
+                (a.artist ?? '').toLowerCase().contains(q))
+            .toList();
     list.sort((a, b) {
       final cmp = switch (_sortBy) {
         'Artist' => (a.artist ?? '').toLowerCase().compareTo((b.artist ?? '').toLowerCase()),
@@ -108,6 +118,7 @@ class _AlbumsViewState extends State<AlbumsView> {
   @override
   Widget build(BuildContext context) {
     final isScanning = context.watch<ScannerService>().isScanning;
+    final visible = _sorted(_albums);
 
     return Stack(
       children: [
@@ -132,7 +143,7 @@ class _AlbumsViewState extends State<AlbumsView> {
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _albums.isEmpty
+                  : visible.isEmpty
                       ? EmptyLibraryState(
                           message: 'No albums found.\nAdd a music folder to scan.',
                           onAddFolder: _addFolderAndScan,
@@ -146,9 +157,9 @@ class _AlbumsViewState extends State<AlbumsView> {
                             crossAxisSpacing: 16,
                             childAspectRatio: 0.78,
                           ),
-                          itemCount: _albums.length,
+                          itemCount: visible.length,
                           itemBuilder: (context, index) =>
-                              _AlbumCard(album: _albums[index]),
+                              _AlbumCard(album: visible[index]),
                         ),
             ),
           ],
@@ -182,12 +193,10 @@ class _AlbumCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
-        onTap: () async {
-          final tracks =
-              await context.read<LibraryService>().getAlbumTracks(album.id);
-          if (tracks.isNotEmpty && context.mounted) {
-            await context.read<PlaybackService>().playAll(tracks);
-          }
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => AlbumPage(album: album)),
+          );
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

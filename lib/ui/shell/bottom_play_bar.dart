@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
+import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
 import 'package:shash_music/ui/widgets/queue_dialog.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
@@ -236,10 +237,17 @@ class _ActiveBar extends StatelessWidget {
           ),
         ),
 
-        // Right controls: queue and volume.
+        // Right controls: add to playlist, queue and volume.
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (track.id > 0)
+              IconButton(
+                icon: const Icon(Icons.playlist_add, size: 20),
+                tooltip: 'Add to playlist',
+                onPressed: () =>
+                    PlaylistPickerDialog.show(context, trackId: track.id),
+              ),
             IconButton(
               icon: const Icon(Icons.queue_music, size: 20),
               tooltip: 'Playlist',

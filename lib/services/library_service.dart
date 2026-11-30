@@ -32,4 +32,16 @@ class LibraryService {
 
   Future<List<Track>> search(String query) =>
       Future.value(_db.searchTracks(query));
+
+  Future<Album?> getAlbumByTitle(String title) =>
+      Future.value(_db.getAlbumByTitle(title));
+
+  Future<Artist?> getArtistByName(String name) =>
+      Future.value(_db.getArtistByName(name));
+
+  Future<List<Track>> getTracksByGenre(String genre) =>
+      Future.value(_db.getTracksByGenre(genre));
+
+  Future<List<Album>> getAlbumsByGenre(String genre) =>
+      Future.value(_db.getAlbumsByGenre(genre));
 }
