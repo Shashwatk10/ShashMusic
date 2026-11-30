@@ -45,6 +45,29 @@ class PlaybackService extends ChangeNotifier {
   Duration _duration = Duration.zero;
   bool _isPlaying = false;
   double _volume = 1.0;
+  Timer? _sleepTimer;
+  DateTime? _sleepEnd;
+
+  Duration? get sleepTimerRemaining {
+    if (_sleepEnd == null) return null;
+    final diff = _sleepEnd!.difference(DateTime.now());
+    return diff.isNegative ? null : diff;
+  }
+
+  void setSleepTimer(Duration? duration) {
+    _sleepTimer?.cancel();
+    if (duration == null) {
+      _sleepEnd = null;
+      notifyListeners();
+      return;
+    }
+    _sleepEnd = DateTime.now().add(duration);
+    _sleepTimer = Timer(duration, () {
+      _sleepEnd = null;
+      pause();
+    });
+    notifyListeners();
+  }
 
   // ── Streams & getters ─────────────────────────────────────────────────
   Stream<Duration> get positionStream => _audio.positionStream;
@@ -171,6 +194,7 @@ class PlaybackService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _sleepTimer?.cancel();
     _completionSub.cancel();
     _playingSub.cancel();
     _positionSub.cancel();

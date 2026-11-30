@@ -20,6 +20,7 @@ import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/now_playing/lyrics_panel.dart';
 import 'package:shash_music/ui/now_playing/lyrics_view.dart';
 import 'package:shash_music/ui/now_playing/now_playing_background.dart';
+import 'package:shash_music/ui/widgets/audio_control_panel.dart';
 import 'package:shash_music/ui/widgets/queue_dialog.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
@@ -584,6 +585,11 @@ class _ControlsRow extends StatelessWidget {
           ),
           tooltip: 'Lyrics control panel',
           onPressed: onOpenLyricsPanel,
+        ),
+        IconButton(
+          icon: const Icon(Icons.speaker_outlined, color: Colors.white, size: 20),
+          tooltip: 'Audio control panel',
+          onPressed: () => AudioControlPanel.show(context),
         ),
         const Spacer(),
         IconButton(

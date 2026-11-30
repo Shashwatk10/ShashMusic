@@ -9,6 +9,7 @@ import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
+import 'package:shash_music/ui/widgets/audio_control_panel.dart';
 import 'package:shash_music/ui/widgets/queue_dialog.dart';
 import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 
@@ -277,6 +278,11 @@ class _ActiveBar extends StatelessWidget {
                   onChanged: playback.setVolume,
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.speaker_outlined, size: 20),
+              tooltip: 'Audio control panel',
+              onPressed: () => AudioControlPanel.show(context),
             ),
             const SizedBox(width: 8),
           ],
