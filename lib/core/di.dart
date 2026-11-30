@@ -49,11 +49,8 @@ class DI {
     AppLogger.initialize(appDirs.logFile);
 
     final database = AppDatabase(appDirs.dbPath);
-
     final settingsService = await SettingsService.create();
-
     final audioService = AudioService();
-
     final queueService = QueueService();
 
     final playbackService = PlaybackService(

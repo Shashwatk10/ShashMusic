@@ -12,7 +12,12 @@ class AppDatabase {
   final Database _db;
 
   AppDatabase(String dbPath) : _db = sqlite3.open(dbPath) {
-    _db.execute('PRAGMA journal_mode = WAL');
+    _db.execute('PRAGMA busy_timeout = 2000');
+    try {
+      _db.execute('PRAGMA journal_mode = WAL');
+    } catch (_) {
+      // Fall back to default journal mode if WAL lock is held by another process.
+    }
     _db.execute('PRAGMA foreign_keys = ON');
     _createTables();
     _ensureBuiltInPlaylists();
