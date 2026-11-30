@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright 2026 Shashwat Kushwaha
+// Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:async';
 import 'dart:io';
@@ -13,12 +13,12 @@ import 'package:shash_music/core/constants.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/app_dirs.dart';
+import 'package:shash_music/services/app_logger.dart';
 import 'package:shash_music/services/settings_service.dart';
 
-/// Scans user‑configured library folders for audio files, reads tags, extracts
-/// cover art, and upserts metadata into the database.
-///
-/// Heavy work runs in an isolate so the UI stays responsive.
+/// Scans user-configured library folders for audio files off the UI thread,
+/// processes them in small batches, writes cover art immediately, and upserts
+/// metadata into SQLite on the main isolate.
 class ScannerService extends ChangeNotifier {
   ScannerService({
     required AppDatabase database,
@@ -32,15 +32,15 @@ class ScannerService extends ChangeNotifier {
   final AppDirs _appDirs;
   final SettingsService _settings;
 
-  final _progressController = StreamController<ScanProgress>.broadcast();
+  static const int _batchSize = 32;
 
-  /// Stream of scan progress updates.
+  final _progressController = StreamController<ScanProgress>.broadcast();
   Stream<ScanProgress> get progress => _progressController.stream;
 
   bool _scanning = false;
   bool get isScanning => _scanning;
 
-  /// Starts a full library scan. No‑op if a scan is already in progress.
+  /// Starts a full library scan. No-op if a scan is already in progress.
   Future<void> scan() async {
     if (_scanning) return;
     _scanning = true;
@@ -54,24 +54,61 @@ class ScannerService extends ChangeNotifier {
     }
 
     try {
-      // Collect audio file paths.
+      AppLogger.log('scan: collecting audio files from $folders');
       final files = await _collectAudioFiles(folders);
       final total = files.length;
+      AppLogger.log('scan: found $total audio files');
 
-      for (var i = 0; i < total; i++) {
-        final filePath = files[i];
+      final coversDir = _appDirs.coversDir;
+      final logPath = _appDirs.logFile;
+
+      for (var start = 0; start < total; start += _batchSize) {
+        final end = (start + _batchSize).clamp(0, total);
+        final batch = files.sublist(start, end);
+
         _progressController.add(ScanProgress(
-          scanned: i,
+          scanned: start,
           total: total,
-          currentFile: filePath,
+          currentFile: batch.first,
         ));
 
-        try {
-          await _processFile(filePath);
-        } catch (e) {
-          // Skip corrupt / unreadable files.
-          debugPrint('Scanner: skipping $filePath – $e');
+        final records = await _runBatch(batch, coversDir, logPath);
+
+        if (records.isNotEmpty) {
+          AppLogger.log('scan: writing batch [$start..$end] (${records.length} tracks) to DB');
+          _db.transaction(() {
+            for (final r in records) {
+              _db.upsertArtist(name: r.artist);
+              _db.upsertAlbum(
+                title: r.album,
+                artist: r.artist,
+                year: r.year,
+                coverPath: r.coverPath,
+              );
+              _db.upsertTrack(
+                filePath: r.filePath,
+                fileSize: r.fileSize,
+                title: r.title,
+                artist: r.artist,
+                album: r.album,
+                genre: r.genre,
+                trackNumber: r.trackNumber,
+                year: r.year,
+                duration: Duration(milliseconds: r.durationMs),
+                bitrate: r.bitrate,
+                sampleRate: r.sampleRate,
+                channels: r.channels,
+                codec: r.codec,
+                coverPath: r.coverPath,
+                dateAdded: DateTime.now(),
+                dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
+              );
+            }
+          });
         }
+
+        // Yield to UI event loop between batches.
+        await Future<void>.delayed(Duration.zero);
       }
 
       _progressController.add(ScanProgress(
@@ -79,6 +116,9 @@ class ScannerService extends ChangeNotifier {
         total: total,
         currentFile: '',
       ));
+      AppLogger.log('scan: finished ($total files)');
+    } catch (e, st) {
+      AppLogger.log('scan: fatal error', e, st);
     } finally {
       _scanning = false;
       notifyListeners();
@@ -87,74 +127,78 @@ class ScannerService extends ChangeNotifier {
 
   /// Re-reads tags and cover art for a single [filePath] and updates the DB.
   Future<void> refreshFile(String filePath) async {
-    await _processFile(filePath);
+    final coversDir = _appDirs.coversDir;
+    final logPath = _appDirs.logFile;
+    final records = await _runBatch([filePath], coversDir, logPath);
+    if (records.isEmpty) return;
+    final r = records.first;
+    _db.transaction(() {
+      _db.upsertArtist(name: r.artist);
+      _db.upsertAlbum(
+        title: r.album,
+        artist: r.artist,
+        year: r.year,
+        coverPath: r.coverPath,
+      );
+      _db.upsertTrack(
+        filePath: r.filePath,
+        fileSize: r.fileSize,
+        title: r.title,
+        artist: r.artist,
+        album: r.album,
+        genre: r.genre,
+        trackNumber: r.trackNumber,
+        year: r.year,
+        duration: Duration(milliseconds: r.durationMs),
+        bitrate: r.bitrate,
+        sampleRate: r.sampleRate,
+        channels: r.channels,
+        codec: r.codec,
+        coverPath: r.coverPath,
+        dateAdded: DateTime.now(),
+        dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
+      );
+    });
     notifyListeners();
   }
 
   /// Reads metadata for a single file without requiring it to be in a library
   /// folder, returning a [Track] ready for immediate playback.
   Future<Track?> readTrackMetadata(String filePath) async {
-    final file = File(filePath);
-    if (!file.existsSync()) return null;
-    final stat = file.statSync();
-    final tag = TagLibFile.open(filePath);
-    if (tag == null) {
-      return Track(
-        id: 0,
-        title: p.basenameWithoutExtension(filePath),
-        artist: 'Unknown Artist',
-        duration: Duration.zero,
-        filePath: filePath,
-        fileSize: stat.size,
-        dateAdded: DateTime.now(),
-        dateModified: stat.modified,
-      );
-    }
-    try {
-      final rawTitle = tag.title.trim();
-      final rawArtist = tag.artist.trim();
-      final rawAlbum = tag.album.trim();
-      final rawGenre = tag.genre.trim();
-      String? coverPath;
-      final artwork = tag.coverData;
-      if (artwork != null && artwork.isNotEmpty) {
-        final hash = '${rawAlbum}_$rawArtist'.hashCode.toRadixString(16);
-        coverPath = p.join(_appDirs.coversDir, '$hash.jpg');
-        final coverFile = File(coverPath);
-        if (!coverFile.existsSync()) {
-          await coverFile.writeAsBytes(artwork);
-        }
-      }
-      return Track(
-        id: 0,
-        title: rawTitle.isNotEmpty
-            ? rawTitle
-            : p.basenameWithoutExtension(filePath),
-        artist: rawArtist.isNotEmpty ? rawArtist : 'Unknown Artist',
-        album: rawAlbum.isNotEmpty ? rawAlbum : null,
-        genre: rawGenre.isNotEmpty ? rawGenre : null,
-        year: tag.year > 0 ? tag.year : null,
-        trackNumber: tag.track > 0 ? tag.track : null,
-        duration: tag.duration,
-        filePath: filePath,
-        fileSize: stat.size,
-        bitrate: tag.bitrate > 0 ? tag.bitrate : null,
-        sampleRate: tag.sampleRate > 0 ? tag.sampleRate : null,
-        channels: tag.channels > 0 ? tag.channels : null,
-        codec: tag.format,
-        coverPath: coverPath,
-        dateAdded: DateTime.now(),
-        dateModified: stat.modified,
-      );
-    } finally {
-      tag.close();
-    }
+    final coversDir = _appDirs.coversDir;
+    final logPath = _appDirs.logFile;
+    final records = await _runBatch([filePath], coversDir, logPath);
+    if (records.isEmpty) return null;
+    final r = records.first;
+    return Track(
+      id: 0,
+      title: r.title,
+      artist: r.artist,
+      album: r.album == 'Unknown Album' ? null : r.album,
+      genre: r.genre,
+      year: r.year,
+      trackNumber: r.trackNumber,
+      duration: Duration(milliseconds: r.durationMs),
+      filePath: r.filePath,
+      fileSize: r.fileSize,
+      bitrate: r.bitrate,
+      sampleRate: r.sampleRate,
+      channels: r.channels,
+      codec: r.codec,
+      coverPath: r.coverPath,
+      dateAdded: DateTime.now(),
+      dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
+    );
   }
 
-  // ── Internals ─────────────────────────────────────────────────────────
+  static Future<List<_ScannedTrackRecord>> _runBatch(
+    List<String> batch,
+    String coversDir,
+    String logPath,
+  ) {
+    return Isolate.run(() => _scanBatchInIsolate(batch, coversDir, logPath));
+  }
 
-  /// Walks [folders] and returns every file whose extension is in
-  /// [AppConstants.supportedAudioExtensions].
   Future<List<String>> _collectAudioFiles(List<String> folders) async {
     return Isolate.run(() {
       final results = <String>[];
@@ -179,77 +223,133 @@ class ScannerService extends ChangeNotifier {
     });
   }
 
-  /// Reads tags from [filePath], extracts cover art, and upserts the track
-  /// into the database.
-  Future<void> _processFile(String filePath) async {
-    final file = File(filePath);
-    if (!file.existsSync()) return;
-    final stat = file.statSync();
+  @override
+  void dispose() {
+    _progressController.close();
+    super.dispose();
+  }
+}
 
-    final tag = TagLibFile.open(filePath);
-    if (tag == null) return;
-
+/// Top-level isolate worker: reads tags & writes cover art to disk one file
+/// at a time so artwork bytes are never accumulated in memory.
+List<_ScannedTrackRecord> _scanBatchInIsolate(
+  List<String> filePaths,
+  String coversDir,
+  String logPath,
+) {
+  final logFile = File(logPath);
+  void logLine(String msg) {
     try {
-      final rawTitle = tag.title.trim();
-      final rawArtist = tag.artist.trim();
-      final rawAlbum = tag.album.trim();
-      final rawGenre = tag.genre.trim();
+      logFile.writeAsStringSync(
+        '[${DateTime.now().toIso8601String()}] $msg\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (_) {}
+  }
 
-      final title = rawTitle.isNotEmpty
-          ? rawTitle
-          : p.basenameWithoutExtension(filePath);
-      final artist = rawArtist.isNotEmpty ? rawArtist : 'Unknown Artist';
-      final album = rawAlbum.isNotEmpty ? rawAlbum : 'Unknown Album';
+  final out = <_ScannedTrackRecord>[];
+  for (final filePath in filePaths) {
+    try {
+      final file = File(filePath);
+      if (!file.existsSync()) continue;
+      final stat = file.statSync();
+      if (stat.size == 0) continue;
 
-      // Extract cover art when available.
-      String? coverPath;
-      final artwork = tag.coverData;
-      if (artwork != null && artwork.isNotEmpty) {
-        final hash = '$album|$artist'.hashCode.toRadixString(16);
-        coverPath = p.join(_appDirs.coversDir, '$hash.jpg');
-        final coverFile = File(coverPath);
-        if (!coverFile.existsSync()) {
-          await coverFile.writeAsBytes(artwork);
-        }
+      logLine('scanWorker: opening $filePath');
+      final tag = TagLibFile.open(
+        filePath,
+        audioPropertiesStyle: TagLibAudioPropertiesStyle.fast,
+      );
+      if (tag == null) {
+        logLine('scanWorker: TagLibFile.open returned null for $filePath');
+        continue;
       }
 
-      _db.transaction(() {
-        _db.upsertArtist(name: artist);
-        _db.upsertAlbum(
-          title: album,
-          artist: artist,
-          year: tag.year > 0 ? tag.year : null,
-          coverPath: coverPath,
-        );
-        _db.upsertTrack(
+      try {
+        final rawTitle = tag.title.trim();
+        final rawArtist = tag.artist.trim();
+        final rawAlbum = tag.album.trim();
+        final rawGenre = tag.genre.trim();
+
+        final title = rawTitle.isNotEmpty
+            ? rawTitle
+            : p.basenameWithoutExtension(filePath);
+        final artist = rawArtist.isNotEmpty ? rawArtist : 'Unknown Artist';
+        final album = rawAlbum.isNotEmpty ? rawAlbum : 'Unknown Album';
+
+        String? coverPath;
+        final artwork = tag.coverData;
+        if (artwork != null && artwork.isNotEmpty) {
+          final hash = '$album|$artist'.hashCode.toRadixString(16);
+          coverPath = p.join(coversDir, '$hash.jpg');
+          final coverFile = File(coverPath);
+          if (!coverFile.existsSync()) {
+            coverFile.writeAsBytesSync(artwork);
+          }
+        }
+
+        out.add(_ScannedTrackRecord(
           filePath: filePath,
           fileSize: stat.size,
+          modifiedMs: stat.modified.millisecondsSinceEpoch,
           title: title,
           artist: artist,
           album: album,
           genre: rawGenre.isNotEmpty ? rawGenre : null,
           trackNumber: tag.track > 0 ? tag.track : null,
           year: tag.year > 0 ? tag.year : null,
-          duration: tag.duration,
+          durationMs: tag.duration.inMilliseconds,
           bitrate: tag.bitrate > 0 ? tag.bitrate : null,
           sampleRate: tag.sampleRate > 0 ? tag.sampleRate : null,
           channels: tag.channels > 0 ? tag.channels : null,
           codec: tag.format,
           coverPath: coverPath,
-          dateAdded: DateTime.now(),
-          dateModified: stat.modified,
-        );
-      });
-    } finally {
-      tag.close();
+        ));
+      } finally {
+        tag.close();
+      }
+    } catch (e) {
+      logLine('scanWorker: skipping $filePath ($e)');
     }
   }
+  return out;
+}
 
-  @override
-  void dispose() {
-    _progressController.close();
-    super.dispose();
-  }
+class _ScannedTrackRecord {
+  const _ScannedTrackRecord({
+    required this.filePath,
+    required this.fileSize,
+    required this.modifiedMs,
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.genre,
+    this.trackNumber,
+    this.year,
+    required this.durationMs,
+    this.bitrate,
+    this.sampleRate,
+    this.channels,
+    this.codec,
+    this.coverPath,
+  });
+
+  final String filePath;
+  final int fileSize;
+  final int modifiedMs;
+  final String title;
+  final String artist;
+  final String album;
+  final String? genre;
+  final int? trackNumber;
+  final int? year;
+  final int durationMs;
+  final int? bitrate;
+  final int? sampleRate;
+  final int? channels;
+  final String? codec;
+  final String? coverPath;
 }
 
 /// Progress snapshot emitted during a library scan.

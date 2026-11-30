@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
+import 'package:shash_music/services/app_logger.dart';
 import 'platform_bridge.dart';
 
 /// Windows implementation of [PlatformBridge] using Win32 APIs.
@@ -45,7 +46,9 @@ class Win32PlatformBridge implements PlatformBridge {
 
   @override
   Future<String?> pickFolder({String title = 'Select Music Folder'}) async {
-    CoInitializeEx(nullptr, COINIT.COINIT_APARTMENTTHREADED);
+    AppLogger.log('pickFolder: start');
+    final hrInit = CoInitializeEx(nullptr, COINIT.COINIT_APARTMENTTHREADED);
+    AppLogger.log('pickFolder: CoInitializeEx hr=0x${hrInit.toRadixString(16)}');
     final dialog = FileOpenDialog.createInstance();
     final titlePtr = title.toNativeUtf16();
     final pOptions = calloc<Uint32>();
@@ -61,27 +64,41 @@ class Win32PlatformBridge implements PlatformBridge {
       );
       dialog.setTitle(titlePtr);
 
+      AppLogger.log('pickFolder: calling dialog.show');
       final hr = dialog.show(GetForegroundWindow());
+      AppLogger.log('pickFolder: dialog.show returned hr=0x${hr.toRadixString(16)}');
       if (FAILED(hr)) return null;
 
-      if (FAILED(dialog.getResult(pItem))) return null;
+      if (FAILED(dialog.getResult(pItem)) || pItem.value == nullptr) return null;
       final item = IShellItem(pItem.value);
       try {
-        if (FAILED(item.getDisplayName(SIGDN.SIGDN_FILESYSPATH, pPath))) {
+        if (FAILED(item.getDisplayName(SIGDN.SIGDN_FILESYSPATH, pPath)) ||
+            pPath.value == nullptr) {
           return null;
         }
         final path = pPath.value.toDartString();
+        AppLogger.log('pickFolder: returned "$path"');
         return path.isEmpty ? null : path;
       } finally {
         if (pPath.value != nullptr) CoTaskMemFree(pPath.value);
+        // Detach from win32's Finalizer before manual release to prevent
+        // use-after-free (0xC0000005) when GC runs later.
+        item.detach();
         item.release();
+        free(item.ptr);
       }
     } finally {
       free(titlePtr);
       free(pOptions);
       free(pItem);
       free(pPath);
+      dialog.detach();
       dialog.release();
+      free(dialog.ptr);
+      if (hrInit == S_OK) {
+        CoUninitialize();
+      }
+      AppLogger.log('pickFolder: cleanup done');
     }
   }
 
