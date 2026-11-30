@@ -42,11 +42,10 @@ class AudioService {
   // ── Audio format info ─────────────────────────────────────────────────
   /// Returns basic audio format info from the current track, if available.
   AudioFormatInfo? get formatInfo {
-    final track = player.state.track.audio;
-    if (track == null) return null;
+    final params = player.state.audioParams;
     return AudioFormatInfo(
-      codec: track.codec ?? '',
-      channels: track.channels ?? '',
+      codec: params.format ?? '',
+      channels: params.channels ?? '',
     );
   }
 

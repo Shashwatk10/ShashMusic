@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/playback_service.dart';
@@ -187,13 +187,7 @@ class _ActiveBar extends StatelessWidget {
                           ),
                           padding: EdgeInsets.zero,
                         ),
-                        onPressed: () {
-                          if (playback.isPlaying) {
-                            playback.pause();
-                          } else {
-                            playback.play();
-                          }
-                        },
+                        onPressed: playback.togglePlayPause,
                         child: Icon(
                           playback.isPlaying ? Icons.pause : Icons.play_arrow,
                           size: 28,
@@ -211,7 +205,7 @@ class _ActiveBar extends StatelessWidget {
                       playback.repeatMode == RepeatMode.one
                           ? Icons.repeat_one
                           : Icons.repeat,
-                      color: playback.repeatMode != RepeatMode.off
+                      color: playback.repeatMode != RepeatMode.none
                           ? colorScheme.primary
                           : colorScheme.onSurface.withValues(alpha: 0.7),
                       size: 20,

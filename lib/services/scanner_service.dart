@@ -112,33 +112,67 @@ class ScannerService {
   /// Reads tags from [filePath], extracts cover art, and upserts the track
   /// into the database.
   Future<void> _processFile(String filePath) async {
-    final tag = await FlutterTaglib.getMetadata(path: filePath);
+    final file = File(filePath);
+    if (!file.existsSync()) return;
+    final stat = file.statSync();
+
+    final tag = TagLibFile.open(filePath);
     if (tag == null) return;
 
-    // Extract cover art when available.
-    String? coverPath;
-    final artwork = await FlutterTaglib.getArtwork(path: filePath);
-    if (artwork != null && artwork.isNotEmpty) {
-      final hash = filePath.hashCode.toRadixString(16);
-      coverPath = p.join(_appDirs.coversDir, '$hash.jpg');
-      final coverFile = File(coverPath);
-      if (!coverFile.existsSync()) {
-        await coverFile.writeAsBytes(artwork);
-      }
-    }
+    try {
+      final rawTitle = tag.title.trim();
+      final rawArtist = tag.artist.trim();
+      final rawAlbum = tag.album.trim();
+      final rawGenre = tag.genre.trim();
 
-    await _db.upsertTrack(
-      filePath: filePath,
-      title: tag.title ?? p.basenameWithoutExtension(filePath),
-      artist: tag.artist ?? 'Unknown Artist',
-      album: tag.album ?? 'Unknown Album',
-      albumArtist: tag.albumArtist,
-      genre: tag.genre,
-      trackNumber: tag.trackNumber,
-      year: tag.year,
-      duration: tag.duration ?? 0,
-      coverPath: coverPath,
-    );
+      final title = rawTitle.isNotEmpty
+          ? rawTitle
+          : p.basenameWithoutExtension(filePath);
+      final artist = rawArtist.isNotEmpty ? rawArtist : 'Unknown Artist';
+      final album = rawAlbum.isNotEmpty ? rawAlbum : 'Unknown Album';
+
+      // Extract cover art when available.
+      String? coverPath;
+      final artwork = tag.coverData;
+      if (artwork != null && artwork.isNotEmpty) {
+        final hash = '$album|$artist'.hashCode.toRadixString(16);
+        coverPath = p.join(_appDirs.coversDir, '$hash.jpg');
+        final coverFile = File(coverPath);
+        if (!coverFile.existsSync()) {
+          await coverFile.writeAsBytes(artwork);
+        }
+      }
+
+      _db.transaction(() {
+        _db.upsertArtist(name: artist);
+        _db.upsertAlbum(
+          title: album,
+          artist: artist,
+          year: tag.year > 0 ? tag.year : null,
+          coverPath: coverPath,
+        );
+        _db.upsertTrack(
+          filePath: filePath,
+          fileSize: stat.size,
+          title: title,
+          artist: artist,
+          album: album,
+          genre: rawGenre.isNotEmpty ? rawGenre : null,
+          trackNumber: tag.track > 0 ? tag.track : null,
+          year: tag.year > 0 ? tag.year : null,
+          duration: tag.duration,
+          bitrate: tag.bitrate > 0 ? tag.bitrate : null,
+          sampleRate: tag.sampleRate > 0 ? tag.sampleRate : null,
+          channels: tag.channels > 0 ? tag.channels : null,
+          codec: tag.format,
+          coverPath: coverPath,
+          dateAdded: DateTime.now(),
+          dateModified: stat.modified,
+        );
+      });
+    } finally {
+      tag.close();
+    }
   }
 
   void dispose() {

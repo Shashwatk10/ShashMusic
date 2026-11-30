@@ -37,7 +37,7 @@ class ShashMusicTheme {
       useMaterial3: true,
       colorScheme: effectiveColorScheme,
       splashFactory: InkSparkle.splashFactory,
-      cardTheme: const CardTheme(
+      cardTheme: const CardThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),

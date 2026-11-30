@@ -30,7 +30,7 @@ class _AlbumsViewState extends State<AlbumsView> {
   }
 
   void _rescan() {
-    context.read<ScannerService>().scanAll();
+    context.read<ScannerService>().scan();
     setState(_loadAlbums);
   }
 
@@ -110,8 +110,6 @@ class _AlbumsViewState extends State<AlbumsView> {
 class _Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(

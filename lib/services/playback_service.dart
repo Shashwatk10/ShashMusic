@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright 2026 Shashwat Kushwaha
+// Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:async';
 
@@ -9,7 +9,7 @@ import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/audio_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 
-/// High‑level playback coordinator that bridges [AudioService] (low‑level
+/// High-level playback coordinator that bridges [AudioService] (low-level
 /// media_kit wrapper) with [QueueService] (queue / shuffle / repeat state).
 class PlaybackService extends ChangeNotifier {
   PlaybackService({
@@ -17,22 +17,48 @@ class PlaybackService extends ChangeNotifier {
     required QueueService queueService,
   })  : _audio = audioService,
         _queue = queueService {
-    // Auto‑advance when the current track finishes.
     _completionSub = _audio.player.stream.completed.listen((completed) {
       if (completed) _onTrackCompleted();
+    });
+    _playingSub = _audio.player.stream.playing.listen((playing) {
+      _isPlaying = playing;
+      notifyListeners();
+    });
+    _positionSub = _audio.positionStream.listen((pos) {
+      _position = pos;
+      notifyListeners();
+    });
+    _durationSub = _audio.durationStream.listen((dur) {
+      _duration = dur;
+      notifyListeners();
     });
   }
 
   final AudioService _audio;
   final QueueService _queue;
   late final StreamSubscription<bool> _completionSub;
+  late final StreamSubscription<bool> _playingSub;
+  late final StreamSubscription<Duration> _positionSub;
+  late final StreamSubscription<Duration> _durationSub;
+
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  bool _isPlaying = false;
+  double _volume = 1.0;
 
   // ── Streams & getters ─────────────────────────────────────────────────
-  Stream<Duration> get position => _audio.positionStream;
-  Stream<Duration> get duration => _audio.durationStream;
+  Stream<Duration> get positionStream => _audio.positionStream;
+  Stream<Duration> get durationStream => _audio.durationStream;
   Stream<AudioPlaybackState> get stateStream => _audio.stateStream;
-  bool get isPlaying => _audio.player.state.playing;
+
+  Duration get position => _position;
+  Duration get duration => _duration;
+  bool get isPlaying => _isPlaying;
   Track? get currentTrack => _queue.currentTrack;
+  bool get hasTrack => currentTrack != null;
+  bool get isShuffle => _queue.shuffleMode == ShuffleMode.on;
+  RepeatMode get repeatMode => _queue.repeatMode;
+  double get volume => _volume;
 
   // ── Playback commands ─────────────────────────────────────────────────
   Future<void> play(Track track) async {
@@ -42,6 +68,7 @@ class PlaybackService extends ChangeNotifier {
   }
 
   Future<void> playAll(List<Track> tracks, {int startIndex = 0}) async {
+    if (tracks.isEmpty) return;
     _queue.setQueue(tracks, startIndex: startIndex);
     final track = _queue.currentTrack;
     if (track != null) {
@@ -61,13 +88,21 @@ class PlaybackService extends ChangeNotifier {
     }
   }
 
+  Future<void> next() => playNext();
+
   Future<void> playPrevious() async {
+    if (_position.inSeconds > 3) {
+      await seekTo(Duration.zero);
+      return;
+    }
     if (_queue.previous()) {
       final track = _queue.currentTrack;
       if (track != null) await _audio.play(track.filePath);
       notifyListeners();
     }
   }
+
+  Future<void> previous() => playPrevious();
 
   Future<void> pause() async {
     await _audio.pause();
@@ -80,7 +115,7 @@ class PlaybackService extends ChangeNotifier {
   }
 
   Future<void> togglePlayPause() async {
-    if (isPlaying) {
+    if (_isPlaying) {
       await pause();
     } else {
       await resume();
@@ -89,6 +124,29 @@ class PlaybackService extends ChangeNotifier {
 
   Future<void> seek(Duration position) async {
     await _audio.seek(position);
+  }
+
+  Future<void> seekTo(Duration position) => seek(position);
+
+  Future<void> setVolume(double value) async {
+    _volume = value.clamp(0.0, 1.0);
+    await _audio.setVolume(_volume);
+    notifyListeners();
+  }
+
+  void toggleShuffle() {
+    _queue.shuffleMode =
+        isShuffle ? ShuffleMode.off : ShuffleMode.on;
+    notifyListeners();
+  }
+
+  void cycleRepeatMode() {
+    _queue.repeatMode = switch (_queue.repeatMode) {
+      RepeatMode.none => RepeatMode.all,
+      RepeatMode.all => RepeatMode.one,
+      RepeatMode.one => RepeatMode.none,
+    };
+    notifyListeners();
   }
 
   // ── Internal ──────────────────────────────────────────────────────────
@@ -104,6 +162,9 @@ class PlaybackService extends ChangeNotifier {
   @override
   void dispose() {
     _completionSub.cancel();
+    _playingSub.cancel();
+    _positionSub.cancel();
+    _durationSub.cancel();
     _audio.dispose();
     super.dispose();
   }

@@ -30,7 +30,7 @@ class _TracksViewState extends State<TracksView> {
   }
 
   void _rescan() {
-    context.read<ScannerService>().scanAll();
+    context.read<ScannerService>().scan();
     setState(_loadTracks);
   }
 

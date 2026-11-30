@@ -343,6 +343,27 @@ class AppDatabase {
     return _db.lastInsertRowId;
   }
 
+  List<Album> getArtistAlbums(int artistId) {
+    final rows = _db.select('SELECT name FROM artists WHERE id = ?', [artistId]);
+    if (rows.isEmpty) return [];
+    final artistName = rows.first['name'] as String;
+    final result = _db.select('''
+      SELECT a.*, COUNT(t.id) AS track_count
+      FROM albums a
+      LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+      WHERE a.artist = ?
+      GROUP BY a.id
+      ORDER BY a.year DESC, a.title COLLATE NOCASE
+    ''', [artistName]);
+    return result.map(_mapAlbum).toList();
+  }
+
+  List<Track> getArtistTracks(int artistId) {
+    final rows = _db.select('SELECT name FROM artists WHERE id = ?', [artistId]);
+    if (rows.isEmpty) return [];
+    return getTracksByArtist(rows.first['name'] as String);
+  }
+
   // ---------------------------------------------------------------------------
   // Playlist queries & mutations
   // ---------------------------------------------------------------------------
