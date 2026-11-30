@@ -1,6 +1,7 @@
 # Project-specific
 reference/
 build/
+dist/
 .dart_tool/
 shash-music-final-prompt.md
 
