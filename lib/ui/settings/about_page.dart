@@ -182,6 +182,12 @@ class AboutPage extends StatelessWidget {
                 subtitle: const Text(AppConstants.githubUrl),
                 onTap: () => _openUrl(context, AppConstants.githubUrl),
               ),
+              ListTile(
+                leading: const Icon(Icons.work_outline),
+                title: const Text('LinkedIn'),
+                subtitle: const Text(AppConstants.linkedinUrl),
+                onTap: () => _openUrl(context, AppConstants.linkedinUrl),
+              ),
             ],
           ),
         ),

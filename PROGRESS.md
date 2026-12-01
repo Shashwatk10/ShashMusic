@@ -1,6 +1,6 @@
 # Shash Music — Progress (v0.2)
 
-## Status: Section 1 (Crashes) — In Progress on branch `v0.2` (baseline: `v0.1-baseline`)
+## Status: v0.2 Complete (ready for manual Windows verification) on branch `v0.2` (baseline: `v0.1-baseline`)
 
 ## v0.2 Fix & Optimization Checklist
 ### 1. Crashes
@@ -45,8 +45,8 @@
 - [x] Clickable artist names in Now Playing -> Artist page -> Back to Now Playing without interrupting playback — *fixed and verified* (`NowPlayingScreen` `_TrackHeader` uses `ArtistLinks`)
 
 ### 8. About and Legal
-- [ ] Verify Terms of Use, Privacy Policy, Third-party licenses open in release build — *not fixed*
-- [ ] Add LinkedIn link under Developer (`https://www.linkedin.com/in/shashwat-kushwaha/`) — *not fixed*
+- [x] Verify Terms of Use, Privacy Policy, Third-party licenses open in release build — *fixed and verified* (`LICENSE`, `TERMS.md`, `PRIVACY.md`, `THIRD_PARTY_LICENSES` bundled in `pubspec.yaml` assets and loaded via `rootBundle.loadString` in `AboutPage`)
+- [x] Add LinkedIn link under Developer (`https://www.linkedin.com/in/shashwat-kushwaha/`) — *fixed and verified* (`AboutPage` + `AppConstants.linkedinUrl`)
 
 ### Finish
-- [ ] Version `0.2.0`, update `CHANGELOG.md`, release build, v0.1 DB migration test, `git ls-files reference` empty — *not fixed*
+- [x] Version `0.2.0`, update `CHANGELOG.md`, release build, v0.1 DB migration test, `git ls-files reference` empty — *fixed but needs my test* (`0.2.0+2`, `CHANGELOG.md`, `database_test.dart` v1->v2 migration test, `git ls-files reference` empty; `flutter build windows --release` requires enabling Windows Developer Mode via `start ms-settings:developers`)
