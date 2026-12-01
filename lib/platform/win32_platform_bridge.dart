@@ -81,10 +81,13 @@ class Win32PlatformBridge implements PlatformBridge {
   @override
   Future<void> setBorderlessFullscreen(bool enabled) async {
     try {
-      await _dialogChannel.invokeMethod<void>(
+      final diag = await _dialogChannel.invokeMethod<String>(
         'setBorderlessFullscreen',
         {'enabled': enabled},
       );
+      if (diag != null && diag.isNotEmpty) {
+        AppLogger.log('fullscreen($enabled): $diag');
+      }
     } catch (_) {}
   }
 }

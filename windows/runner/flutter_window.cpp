@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <cstdio>
 #include <optional>
 #include <propkey.h>
 #include <shobjidl.h>
@@ -21,8 +22,39 @@ struct FullscreenRestoreState {
 
 FullscreenRestoreState g_fullscreen_state;
 
-void SetBorderlessFullscreen(HWND hwnd, bool enable) {
-  if (enable == g_fullscreen_state.is_fullscreen) return;
+std::string FormatWindowGeom(HWND hwnd, HWND child, const char* tag) {
+  RECT wr{}, cr{}, chr{};
+  GetWindowRect(hwnd, &wr);
+  GetClientRect(hwnd, &cr);
+  POINT pt{0, 0};
+  ClientToScreen(hwnd, &pt);
+  if (child) {
+    GetWindowRect(child, &chr);
+  }
+  MONITORINFO mi{sizeof(MONITORINFO)};
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+  LONG style = GetWindowLong(hwnd, GWL_STYLE);
+  BOOL zoomed = IsZoomed(hwnd);
+  char buf[512];
+  std::snprintf(
+      buf, sizeof(buf),
+      "%s mon=(%ld,%ld,%ld,%ld) win=(%ld,%ld,%ld,%ld) "
+      "client=(%ldx%ld @ %ld,%ld) child=(%ld,%ld,%ld,%ld) "
+      "style=0x%lx zoomed=%d topInset=%ld",
+      tag, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right,
+      mi.rcMonitor.bottom, wr.left, wr.top, wr.right, wr.bottom,
+      cr.right - cr.left, cr.bottom - cr.top, pt.x, pt.y, chr.left, chr.top,
+      chr.right, chr.bottom, static_cast<unsigned long>(style), zoomed ? 1 : 0,
+      pt.y - wr.top);
+  return std::string(buf);
+}
+
+std::string SetBorderlessFullscreen(HWND hwnd, HWND child, bool enable) {
+  if (enable == g_fullscreen_state.is_fullscreen) {
+    return FormatWindowGeom(hwnd, child, enable ? "noop_enter" : "noop_exit");
+  }
+  std::string before =
+      FormatWindowGeom(hwnd, child, enable ? "enter_before" : "exit_before");
   if (enable) {
     g_fullscreen_state.placement.length = sizeof(WINDOWPLACEMENT);
     GetWindowPlacement(hwnd, &g_fullscreen_state.placement);
@@ -31,18 +63,24 @@ void SetBorderlessFullscreen(HWND hwnd, bool enable) {
 
     MONITORINFO mi{sizeof(MONITORINFO)};
     if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+      const LONG monW = mi.rcMonitor.right - mi.rcMonitor.left;
+      const LONG monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
+      // Set flag before SetWindowLong/SetWindowPos so WM_NCCALCSIZE removes all
+      // maximized/titlebar insets on the very first frame.
+      g_fullscreen_state.is_fullscreen = true;
       SetWindowLong(
           hwnd, GWL_STYLE,
-          (g_fullscreen_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
-      SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
-                   mi.rcMonitor.right - mi.rcMonitor.left,
-                   mi.rcMonitor.bottom - mi.rcMonitor.top,
-                   SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-      g_fullscreen_state.is_fullscreen = true;
+          (g_fullscreen_state.style & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE)) |
+              WS_POPUP);
+      SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, monW,
+                   monH, SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+      if (child) {
+        MoveWindow(child, 0, 0, monW, monH, TRUE);
+      }
     }
   } else {
     g_fullscreen_state.is_fullscreen = false;
-    SetWindowLong(hwnd, GWL_STYLE, g_fullscreen_state.style);
+    SetWindowLong(hwnd, GWL_STYLE, g_fullscreen_state.style & ~WS_MAXIMIZE);
     SetWindowPlacement(hwnd, &g_fullscreen_state.placement);
     if (g_fullscreen_state.was_maximized) {
       ShowWindow(hwnd, SW_MAXIMIZE);
@@ -50,7 +88,15 @@ void SetBorderlessFullscreen(HWND hwnd, bool enable) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
                      SWP_FRAMECHANGED);
+    RECT cr{};
+    GetClientRect(hwnd, &cr);
+    if (child) {
+      MoveWindow(child, 0, 0, cr.right - cr.left, cr.bottom - cr.top, TRUE);
+    }
   }
+  std::string after =
+      FormatWindowGeom(hwnd, child, enable ? "enter_after" : "exit_after");
+  return before + " | " + after;
 }
 
 std::string WideToUtf8(const wchar_t* wide) {
@@ -170,10 +216,12 @@ bool FlutterWindow::OnCreate() {
       pps->Release();
     }
   }
+  HWND child_hwnd = flutter_controller_->view()->GetNativeWindow();
   channel->SetMethodCallHandler(
-      [hwnd](const flutter::MethodCall<flutter::EncodableValue>& call,
-             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-                 result) {
+      [hwnd, child_hwnd](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
         std::wstring title = L"Select";
         if (const auto* args =
                 std::get_if<flutter::EncodableMap>(call.arguments())) {
@@ -217,8 +265,8 @@ bool FlutterWindow::OnCreate() {
               }
             }
           }
-          SetBorderlessFullscreen(hwnd, enabled);
-          result->Success();
+          auto diag = SetBorderlessFullscreen(hwnd, child_hwnd, enabled);
+          result->Success(flutter::EncodableValue(diag));
         } else {
           result->NotImplemented();
         }
@@ -254,6 +302,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_NCCALCSIZE && wparam == TRUE &&
+      g_fullscreen_state.is_fullscreen) {
+    return 0;
+  }
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,

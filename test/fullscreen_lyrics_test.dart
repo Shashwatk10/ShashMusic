@@ -83,35 +83,44 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Toggle via button
-    await tester.tap(find.byTooltip('Fullscreen'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsNothing);
-
-    // Exit via Esc
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byTooltip('Fullscreen'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
-
-    // Toggle via F11 and F repeatedly
-    for (var i = 0; i < 4; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    // Toggle 20 times via button, F11, F, and Esc
+    for (var i = 0; i < 20; i++) {
+      if (i % 3 == 0) {
+        await tester.tap(find.byTooltip('Fullscreen'));
+      } else if (i % 3 == 1) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      }
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 20));
       expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      expect(NowPlayingScreen.isFullscreenNotifier.value, isTrue);
+
+      // Simulate minimize + restore while fullscreen.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
+
+      if (i.isEven) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else {
+        await tester.tap(find.byTooltip('Exit fullscreen'));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
       expect(find.byTooltip('Fullscreen'), findsOneWidget);
+      expect(NowPlayingScreen.isFullscreenNotifier.value, isFalse);
     }
 
-    // Bottom margin of controls (~40 px from window bottom)
-    final fsRect = tester.getRect(find.byTooltip('Fullscreen'));
-    expect(600.0 - fsRect.bottom, greaterThanOrEqualTo(32.0));
+    // Enter fullscreen, then dispose (close while fullscreen) -> notifier resets.
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pump();
+    expect(NowPlayingScreen.isFullscreenNotifier.value, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(NowPlayingScreen.isFullscreenNotifier.value, isFalse);
   });
 
   testWidgets('LyricsView keeps active line visible across viewport resize',

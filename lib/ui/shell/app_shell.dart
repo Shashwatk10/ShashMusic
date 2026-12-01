@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
 import 'package:shash_music/ui/shell/title_bar.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 import 'package:shash_music/ui/library/albums_view.dart';
@@ -83,6 +85,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowMaximize() {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     final s = context.read<SettingsService>();
     s.hasWindowState = true;
     s.windowMaximized = true;
@@ -90,6 +93,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowUnmaximize() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     final s = context.read<SettingsService>();
     s.hasWindowState = true;
     s.windowMaximized = false;
@@ -102,6 +106,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowMoved() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     if (await windowManager.isMaximized()) return;
     if (!mounted) return;
     final s = context.read<SettingsService>();
@@ -114,6 +119,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowResized() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     if (await windowManager.isMaximized()) return;
     if (!mounted) return;
     final s = context.read<SettingsService>();
@@ -126,6 +132,10 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowClose() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) {
+      NowPlayingScreen.isFullscreenNotifier.value = false;
+      await PlatformBridge.instance.setBorderlessFullscreen(false);
+    }
     final playback = context.read<PlaybackService>();
     playback.saveState();
     await playback.pause();

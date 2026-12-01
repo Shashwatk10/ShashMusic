@@ -30,6 +30,11 @@ import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
 
+  /// True while Now Playing is in borderless fullscreen so [AppShell] does
+  /// not overwrite saved floating/maximized window bounds.
+  static final ValueNotifier<bool> isFullscreenNotifier =
+      ValueNotifier<bool>(false);
+
   /// Pushes [NowPlayingScreen] with an instant switch in both directions.
   static Route<void> route(BuildContext context) {
     return PageRouteBuilder<void>(
@@ -75,6 +80,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   void dispose() {
     _lyricsDebounce?.cancel();
     if (_isFullscreen) {
+      NowPlayingScreen.isFullscreenNotifier.value = false;
       PlatformBridge.instance.setBorderlessFullscreen(false);
     }
     super.dispose();
@@ -107,6 +113,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Future<void> _toggleFullscreen() async {
     final next = !_isFullscreen;
+    NowPlayingScreen.isFullscreenNotifier.value = next;
     setState(() => _isFullscreen = next);
     await PlatformBridge.instance.setBorderlessFullscreen(next);
   }
