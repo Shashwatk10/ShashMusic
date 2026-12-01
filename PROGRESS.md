@@ -72,3 +72,11 @@
 
 ### Finish
 - [x] Version `0.2.0`, update `CHANGELOG.md`, release build, v0.1 DB migration test, `git ls-files reference` empty — *fixed but needs my test* (`0.2.0+2`, `CHANGELOG.md`, `database_test.dart` v1->v2 migration test, `git ls-files reference` empty; `flutter build windows --release` requires enabling Windows Developer Mode via `start ms-settings:developers`)
+
+### 9. v1.0 Stability Fixes & Liquid Glass Miniplayer
+- [x] Crash evidence & isolate logging (`CRASHES.md`, `Isolate.current.addErrorListener`, top-level `_listDirectoryInIsolate`) — *fixed and verified*
+- [x] Sort field / order change crash (`TracksView`, `AlbumsView`, `ArtistsView`) — *fixed and verified* (unmodifiable copies, load generation guards, scroll reset, `ValueKey` items, 200-iteration stress test)
+- [x] Rapid skipping in Now Playing (`amdxx64.dll` `0xc0000005`) — *fixed and verified* (single persistent `AnimatedMeshGradient`, Dart color interpolation, serialized `AudioService` queue, debounced skip side-effects, 200-skip Now Playing stress test)
+- [x] Albums fast scrollbar drag crash — *fixed and verified* (debounced scroll precache, bounded `ImageCache`, `CoverThumbnailService` concurrency 2 + `try/finally` native resource disposal, 50-drag stress test)
+- [x] Background arrows opening File Explorer — *fixed and verified* (`_cycleBg` never opens picker, Settings image picker + Clear button, `now_playing_bg_test.dart`)
+- [x] Liquid Glass miniplayer card (`shaders/liquid_glass.frag`, `MiniplayerDialog`) — *fixed and built* (single `RepaintBoundary.toImage` snapshot, blurred dimmed backdrop, shader uniforms, spring open, Esc/outside-click/resize close, dispose on close, frosted fallback; needs visual check by hand)
