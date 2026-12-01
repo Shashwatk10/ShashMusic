@@ -118,7 +118,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final nextMode = values[nextIndex];
     if (nextMode == NowPlayingBgMode.image && _userBgImage == null) {
       final picked = await PlatformBridge.instance.pickAudioFile();
-      if (picked != null && mounted) {
+      if (!mounted) return;
+      if (picked != null) {
         context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
         setState(() {
           _userBgImage = picked;
@@ -127,6 +128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         return;
       }
     }
+    if (!mounted) return;
     context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
     setState(() => _bgMode = nextMode);
   }

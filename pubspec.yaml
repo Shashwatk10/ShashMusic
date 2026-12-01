@@ -53,6 +53,7 @@ dependencies:
 
   # Win32 for recycle bin, single instance, etc.
   win32: ^5.12.0
+  ffi: ^2.1.3
 
 dev_dependencies:
   flutter_test:
