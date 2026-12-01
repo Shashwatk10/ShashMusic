@@ -16,11 +16,11 @@
 2. **Precomputed visible lists + `AutomaticKeepAliveClientMixin`:** `AlbumsView`, `TracksView`, `ArtistsView`, `FoldersView`, and `PlaylistsView` preserve scroll state via `IndexedStack` + `AutomaticKeepAliveClientMixin`, and `_visible` lists are precomputed only on data/sort/search changes.
 3. **Off-UI-isolate folder listing:** `FoldersView` lists and sorts directories/files in `Isolate.run`.
 4. **Disk thumbnail cache + scroll precache + fade-in:** `CoverThumbnailService` generates downscaled PNG thumbnails (`<coversDir>/thumbs/`) at 200% DPI `cacheWidth` with bounded concurrency, `CoverImage` uses `ResizeImage` + `AnimatedOpacity` (zero layout shift) + `RepaintBoundary`, and `AlbumsView` / `TracksView` precache ~12–14 items ahead of scroll.
-5. **Startup shader warmup & next-track palette prewarming:** `NowPlayingBackground.warmUp()` compiles `shaders/fluid_bg.frag` at app launch, and `PlaybackService` precomputes `PaletteService.extractPalette` for both current and next queued tracks.
-6. **Isolated 30 Hz position updates & paused hidden animations:** `ValueNotifier<Duration>` rebuilds only `WaveSeekBar` and `LyricsView`; `NowPlayingBackground` pauses its `Ticker` when minimized or hidden.
+5. **Fluid mesh background (`mesh_gradient ^1.3.8`):** `NowPlayingBackground` uses `AnimatedMeshGradient` with default `AnimatedMeshGradientOptions()`, an `AnimatedMeshGradientController` that stops the ticker when minimized/hidden/animations-off, `FadeTransition` song crossfades that drop the old layer on completion, and `PaletteService.meshColorsFrom` ensuring 4 dark colours (`luminance < 0.5`) and smooth greys for B&W covers.
+6. **Isolated 30 Hz position updates & paused hidden animations:** `ValueNotifier<Duration>` rebuilds only `WaveSeekBar` and `LyricsView`; `NowPlayingBackground` stops its controller when minimized or hidden.
 
 ## Verification
 - `flutter analyze --no-fatal-infos`: 0 errors, 0 warnings.
-- `flutter test`: all unit/widget/stress tests passing (including 1,000-track scan & 500-skip stability stress tests).
-- `flutter build windows --release`: clean release build verified.
-- *Manual `flutter run --profile` DevTools frame-time capture on the 658-FLAC library is noted for user verification on target hardware.*
+- `flutter test`: all 22 unit/widget/stress tests passing (including `palette_service_test.dart`, 1,000-track scan & 500-skip stability stress tests).
+- `flutter build windows --release`: clean release build verified (`AnimatedMeshGradient` compiles cleanly on Flutter 3.50.1).
+- *Manual `flutter run --profile` DevTools frame-time capture on the 658-FLAC library and visual comparison against `reference/33-harmonoid-now-playing-lyrics.png` are noted for user verification on target hardware.*

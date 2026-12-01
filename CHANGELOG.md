@@ -9,7 +9,7 @@
 - Shared 120 ms hover/press/pointer-cursor feedback (`AppInteractive` + theme tokens) with distinct playing-track highlight and zero layout shift.
 
 ### Fixed & Optimized
-- Replaced `shaders/fluid_bg.frag` with the low-contrast soft fluid shader (`uC0..uC3` + Dart 750 ms `Color.lerp` crossfade + left/bottom darkening + dither) and pre-warmed shader & current/next palettes at startup.
+- Replaced the Now Playing fluid background with `mesh_gradient` (`AnimatedMeshGradient`), custom 4-colour dark/monochrome palette mapping (`luminance < 0.5`), smooth crossfades dropping old layers, and automatic pause when hidden or minimized.
 - Added disk-cached cover thumbnails (`CoverThumbnailService`), scroll-ahead precaching, `CoverImage` fade-in without layout shift, off-UI-isolate SQLite reads (`AppDatabase.readOnly`), off-UI-isolate folder listing, precomputed sorted/filtered lists, and `AutomaticKeepAliveClientMixin` across all 5 tabs (`PERF.md`).
 - Fixed pitch control via `PlayerConfiguration(pitch: true)` on both main and crossfade players with unified `audio-pitch-correction`/`speed`/`scaletempo:scale` + `lavfi` EQ filter chain.
 - Fixed "Clear downloaded lyrics" to delete only `is_online = 1` entries; added `.lrc` sidecar support and off-UI-isolate extraction so embedded/local lyrics survive without rescanning.

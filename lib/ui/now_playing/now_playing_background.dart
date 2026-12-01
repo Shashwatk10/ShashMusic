@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:mesh_gradient/mesh_gradient.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -14,8 +13,9 @@ import 'package:shash_music/services/settings_service.dart';
 
 enum NowPlayingBgMode { fluid, gradient, image }
 
-/// Renders the Now Playing background (Fluid shader, Calm gradient, or User
-/// image) with smooth ~800 ms cross-fades on track change.
+/// Renders the Now Playing background (AnimatedMeshGradient fluid mode,
+/// static solid color mode, or user image) with smooth cross-fades on track
+/// change and automatic pause when hidden or minimized.
 class NowPlayingBackground extends StatefulWidget {
   const NowPlayingBackground({
     super.key,
@@ -28,104 +28,87 @@ class NowPlayingBackground extends StatefulWidget {
   final NowPlayingBgMode mode;
   final String? userImagePath;
 
-  static ui.FragmentProgram? _cachedProgram;
-
-  /// Pre-compiles the fluid shader at startup so opening Now Playing has zero
-  /// shader compilation hitch.
-  static Future<void> warmUp() async {
-    if (_cachedProgram != null) return;
-    try {
-      _cachedProgram =
-          await ui.FragmentProgram.fromAsset('shaders/fluid_bg.frag');
-    } catch (_) {}
-  }
-
   @override
   State<NowPlayingBackground> createState() => _NowPlayingBackgroundState();
 }
 
 class _NowPlayingBackgroundState extends State<NowPlayingBackground>
-    with TickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
-  ui.FragmentShader? _shader;
-  late final Ticker _ticker;
-  late final AnimationController _mixController;
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
+  late final AnimatedMeshGradientController _meshController;
+  late final AnimationController _fadeController;
 
-  double _timeSeconds = 0;
-  Duration _lastElapsed = Duration.zero;
   bool _appActive = true;
   bool _minimized = false;
+  bool _tickerEnabled = true;
 
-  List<Color> _prevPalette = PaletteService.defaultPalette;
   List<Color> _currPalette = PaletteService.defaultPalette;
+  List<Color> _currMesh =
+      PaletteService.meshColorsFrom(PaletteService.defaultPalette);
+  List<Color>? _oldMesh;
+  int _layerVersion = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     windowManager.addListener(this);
-    _mixController = AnimationController(
+    _meshController = AnimatedMeshGradientController();
+    _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 750),
       value: 1.0,
-    );
-    _ticker = createTicker(_onTick)..start();
-    if (NowPlayingBackground._cachedProgram != null) {
-      _shader = NowPlayingBackground._cachedProgram!.fragmentShader();
-    } else {
-      _loadShader();
-    }
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && _oldMesh != null && mounted) {
+          setState(() => _oldMesh = null);
+        }
+      });
     _updatePalette(widget.coverPath);
   }
 
-  Future<void> _loadShader() async {
-    try {
-      await NowPlayingBackground.warmUp();
-      final program = NowPlayingBackground._cachedProgram;
-      if (mounted && program != null) {
-        setState(() {
-          _shader = program.fragmentShader();
-        });
-      }
-    } catch (_) {
-      // Fallback to gradient if shader fails to load in tests/software renderer.
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _syncController();
   }
 
   Future<void> _updatePalette(String? coverPath) async {
     final next = await PaletteService.extractPalette(coverPath);
     if (!mounted) return;
+    final nextMesh = PaletteService.meshColorsFrom(next);
     setState(() {
-      _prevPalette = _currPalette;
+      _oldMesh = _currMesh;
       _currPalette = next;
+      _currMesh = nextMesh;
+      _layerVersion++;
     });
-    _mixController.forward(from: 0.0);
+    _fadeController.forward(from: 0.0);
   }
 
-  void _onTick(Duration elapsed) {
-    if (!_appActive ||
-        _minimized ||
-        widget.mode != NowPlayingBgMode.fluid ||
-        !TickerMode.valuesOf(context).enabled) {
-      _lastElapsed = elapsed;
-      return;
-    }
-    final animationsEnabled = context.read<SettingsService>().enableAnimations &&
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    if (!animationsEnabled) {
-      _lastElapsed = elapsed;
-      return;
-    }
-
-    final dt = (elapsed - _lastElapsed).inMicroseconds / 1e6;
-    _lastElapsed = elapsed;
-    if (dt > 0 && dt < 0.25) {
-      setState(() => _timeSeconds += dt);
+  void _syncController() {
+    final animationsEnabled =
+        context.read<SettingsService>().enableAnimations &&
+            !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final shouldRun = widget.mode == NowPlayingBgMode.fluid &&
+        _appActive &&
+        !_minimized &&
+        _tickerEnabled &&
+        animationsEnabled;
+    if (shouldRun) {
+      if (!_meshController.isAnimating.value) {
+        _meshController.start();
+      }
+    } else {
+      if (_meshController.isAnimating.value) {
+        _meshController.stop();
+      }
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appActive = state == AppLifecycleState.resumed;
+    _syncController();
   }
 
   @override
@@ -134,30 +117,39 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     if (widget.coverPath != oldWidget.coverPath) {
       _updatePalette(widget.coverPath);
     }
+    if (widget.mode != oldWidget.mode) {
+      _syncController();
+    }
   }
 
   @override
   void onWindowMinimize() {
     _minimized = true;
+    _syncController();
   }
 
   @override
   void onWindowRestore() {
     _minimized = false;
+    _syncController();
   }
 
   @override
   void dispose() {
     windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
-    _ticker.dispose();
-    _mixController.dispose();
-    _shader?.dispose();
+    _fadeController.dispose();
+    _meshController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    context.watch<SettingsService>().enableAnimations;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncController();
+    });
+
     if (widget.mode == NowPlayingBgMode.image &&
         widget.userImagePath != null &&
         File(widget.userImagePath!).existsSync()) {
@@ -173,71 +165,36 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       );
     }
 
-    if (widget.mode == NowPlayingBgMode.gradient || _shader == null) {
+    if (widget.mode == NowPlayingBgMode.gradient) {
       final solid = Color.lerp(_currPalette[0], Colors.black, 0.42)!;
       return ColoredBox(color: solid);
     }
 
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _mixController,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _FluidShaderPainter(
-              shader: _shader!,
-              time: _timeSeconds,
-              mix: Curves.easeInOut.transform(_mixController.value),
-              curr: _currPalette,
-              prev: _prevPalette,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_oldMesh != null)
+            AnimatedMeshGradient(
+              key: ValueKey('old_${_layerVersion - 1}'),
+              colors: _oldMesh!,
+              options: AnimatedMeshGradientOptions(),
+              seed: 1.0,
             ),
-            size: Size.infinite,
-          );
-        },
+          FadeTransition(
+            opacity: CurvedAnimation(
+              parent: _fadeController,
+              curve: Curves.easeInOut,
+            ),
+            child: AnimatedMeshGradient(
+              key: ValueKey('curr_$_layerVersion'),
+              colors: _currMesh,
+              options: AnimatedMeshGradientOptions(),
+              controller: _meshController,
+            ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class _FluidShaderPainter extends CustomPainter {
-  _FluidShaderPainter({
-    required this.shader,
-    required this.time,
-    required this.mix,
-    required this.curr,
-    required this.prev,
-  });
-
-  final ui.FragmentShader shader;
-  final double time;
-  final double mix;
-  final List<Color> curr;
-  final List<Color> prev;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    var idx = 0;
-    shader.setFloat(idx++, size.width);
-    shader.setFloat(idx++, size.height);
-    shader.setFloat(idx++, time);
-
-    for (var i = 0; i < 4; i++) {
-      final c = Color.lerp(prev[i], curr[i], mix) ?? curr[i];
-      shader.setFloat(idx++, c.r);
-      shader.setFloat(idx++, c.g);
-      shader.setFloat(idx++, c.b);
-    }
-
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..shader = shader,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _FluidShaderPainter old) =>
-      old.time != time ||
-      old.mix != mix ||
-      old.curr != curr ||
-      old.prev != prev;
 }

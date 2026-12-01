@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/settings_service.dart';
-import 'package:shash_music/ui/now_playing/now_playing_background.dart';
 import 'package:shash_music/ui/shell/title_bar.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 import 'package:shash_music/ui/library/albums_view.dart';
@@ -50,7 +49,6 @@ class _AppShellState extends State<AppShell> with WindowListener {
     super.initState();
     windowManager.addListener(this);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
-    NowPlayingBackground.warmUp();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstLaunch());
   }
 
