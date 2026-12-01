@@ -343,6 +343,45 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.displayAudioFormat,
                   onChanged: (v) => settings.displayAudioFormat = v,
                 ),
+                ListTile(
+                  title: const Text('Background image'),
+                  subtitle: Text(
+                    settings.nowPlayingBgImagePath == null ||
+                            settings.nowPlayingBgImagePath!.isEmpty
+                        ? 'None (arrows cycle Fluid and Gradient)'
+                        : settings.nowPlayingBgImagePath!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (settings.nowPlayingBgImagePath != null &&
+                          settings.nowPlayingBgImagePath!.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Clear background image',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            settings.nowPlayingBgImagePath = null;
+                            if (settings.nowPlayingBgMode == 'image') {
+                              settings.nowPlayingBgMode = 'fluid';
+                            }
+                          },
+                        ),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final picked =
+                              await PlatformBridge.instance.pickImageFile();
+                          if (picked != null) {
+                            settings.nowPlayingBgImagePath = picked;
+                            settings.nowPlayingBgMode = 'image';
+                          }
+                        },
+                        child: const Text('Choose'),
+                      ),
+                    ],
+                  ),
+                ),
 
                 const SizedBox(height: 16),
                 _SectionHeader('Playback & extras', colorScheme),

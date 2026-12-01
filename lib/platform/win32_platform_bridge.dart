@@ -32,6 +32,17 @@ class Win32PlatformBridge implements PlatformBridge {
   }
 
   @override
+  Future<String?> pickImageFile() async {
+    AppLogger.log('pickImageFile: invoking native channel');
+    final result = await _dialogChannel.invokeMethod<String>(
+      'pickImageFile',
+      {'title': 'Select Background Image'},
+    );
+    AppLogger.log('pickImageFile: returned "$result"');
+    return (result == null || result.isEmpty) ? null : result;
+  }
+
+  @override
   Future<String?> pickFolder({String title = 'Select Music Folder'}) async {
     AppLogger.log('pickFolder: invoking native channel');
     final result = await _dialogChannel.invokeMethod<String>(

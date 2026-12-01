@@ -13,7 +13,6 @@ import 'package:shash_music/core/constants.dart';
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
 import 'package:shash_music/data/models/track.dart';
-import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
@@ -76,11 +75,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   @override
   void initState() {
     super.initState();
-    final savedMode = context.read<SettingsService>().nowPlayingBgMode;
-    _bgMode = NowPlayingBgMode.values.firstWhere(
+    final settings = context.read<SettingsService>();
+    _userBgImage = settings.nowPlayingBgImagePath;
+    final modes = _availableBgModes(_userBgImage);
+    final savedMode = settings.nowPlayingBgMode;
+    final parsed = NowPlayingBgMode.values.firstWhere(
       (m) => m.name == savedMode,
       orElse: () => NowPlayingBgMode.fluid,
     );
+    _bgMode = modes.contains(parsed) ? parsed : NowPlayingBgMode.fluid;
   }
 
   Timer? _lyricsDebounce;
@@ -125,25 +128,29 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (mounted) setState(() => _isFullscreen = next);
   }
 
-  void _cycleBg(int delta) async {
-    final values = NowPlayingBgMode.values;
-    final nextIndex = (_bgMode.index + delta + values.length) % values.length;
-    final nextMode = values[nextIndex];
-    if (nextMode == NowPlayingBgMode.image && _userBgImage == null) {
-      final picked = await PlatformBridge.instance.pickAudioFile();
-      if (!mounted) return;
-      if (picked != null) {
-        context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
-        setState(() {
-          _userBgImage = picked;
-          _bgMode = nextMode;
-        });
-        return;
-      }
-    }
-    if (!mounted) return;
-    context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
-    setState(() => _bgMode = nextMode);
+  List<NowPlayingBgMode> _availableBgModes(String? imagePath) {
+    final hasValidImage = imagePath != null &&
+        imagePath.isNotEmpty &&
+        File(imagePath).existsSync();
+    return [
+      NowPlayingBgMode.fluid,
+      NowPlayingBgMode.gradient,
+      if (hasValidImage) NowPlayingBgMode.image,
+    ];
+  }
+
+  void _cycleBg(int delta) {
+    final settings = context.read<SettingsService>();
+    final modes = _availableBgModes(settings.nowPlayingBgImagePath);
+    final curIdx = modes.indexOf(_bgMode);
+    final nextIdx =
+        curIdx < 0 ? 0 : (curIdx + delta + modes.length) % modes.length;
+    final nextMode = modes[nextIdx];
+    settings.nowPlayingBgMode = nextMode.name;
+    setState(() {
+      _userBgImage = settings.nowPlayingBgImagePath;
+      _bgMode = nextMode;
+    });
   }
 
   Future<void> _handleBack() async {
@@ -159,6 +166,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final playback = context.watch<PlaybackService>();
     final settings = context.watch<SettingsService>();
     final track = playback.currentTrack;
+    _userBgImage = settings.nowPlayingBgImagePath;
+    final modes = _availableBgModes(_userBgImage);
+    final effectiveBgMode =
+        modes.contains(_bgMode) ? _bgMode : NowPlayingBgMode.fluid;
     _ensureLyricsLoaded(track);
 
     final trackKey = track?.filePath ?? '';
@@ -184,7 +195,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               // Animated background
               NowPlayingBackground(
                 coverPath: track?.coverPath,
-                mode: _bgMode,
+                mode: effectiveBgMode,
                 userImagePath: _userBgImage,
               ),
 

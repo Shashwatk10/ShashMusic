@@ -164,38 +164,44 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       if (mounted) _syncController();
     });
 
-    if (widget.mode == NowPlayingBgMode.image &&
+    final showImage = widget.mode == NowPlayingBgMode.image &&
         widget.userImagePath != null &&
-        File(widget.userImagePath!).existsSync()) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
+        File(widget.userImagePath!).existsSync();
+    final showGradient = widget.mode == NowPlayingBgMode.gradient ||
+        (widget.mode == NowPlayingBgMode.image && !showImage);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: widget.mode != NowPlayingBgMode.fluid,
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _fadeController,
+              builder: (context, _) {
+                return AnimatedMeshGradient(
+                  key: const ValueKey('fluid_mesh'),
+                  colors: _displayedMeshColors(),
+                  options: AnimatedMeshGradientOptions(),
+                  controller: _meshController,
+                );
+              },
+            ),
+          ),
+        ),
+        if (showGradient)
+          ColoredBox(
+            color: Color.lerp(_currPalette[0], Colors.black, 0.42)!,
+          ),
+        if (showImage) ...[
           Image.file(
             File(widget.userImagePath!),
             fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
           Container(color: Colors.black.withValues(alpha: 0.45)),
         ],
-      );
-    }
-
-    if (widget.mode == NowPlayingBgMode.gradient) {
-      final solid = Color.lerp(_currPalette[0], Colors.black, 0.42)!;
-      return ColoredBox(color: solid);
-    }
-
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _fadeController,
-        builder: (context, _) {
-          return AnimatedMeshGradient(
-            key: const ValueKey('fluid_mesh'),
-            colors: _displayedMeshColors(),
-            options: AnimatedMeshGradientOptions(),
-            controller: _meshController,
-          );
-        },
-      ),
+      ],
     );
   }
 }

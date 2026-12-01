@@ -290,6 +290,17 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  String? get nowPlayingBgImagePath =>
+      _prefs.getString('nowPlayingBgImagePath');
+  set nowPlayingBgImagePath(String? v) {
+    if (v == null || v.isEmpty) {
+      _prefs.remove('nowPlayingBgImagePath');
+    } else {
+      _prefs.setString('nowPlayingBgImagePath', v);
+    }
+    notifyListeners();
+  }
+
   // ── Audio panel settings ──────────────────────────────────────────────
   double get audioSpeed => _prefs.getDouble('audioSpeed') ?? 1.0;
   set audioSpeed(double v) => _prefs.setDouble('audioSpeed', v);

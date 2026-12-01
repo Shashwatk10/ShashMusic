@@ -30,7 +30,8 @@ std::wstring Utf8ToWide(const std::string& utf8) {
 }
 
 std::optional<std::string> ShowNativeDialog(HWND owner, bool pick_folder,
-                                            const std::wstring& title) {
+                                            const std::wstring& title,
+                                            bool pick_image = false) {
   IFileOpenDialog* dialog = nullptr;
   HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr,
                                 CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
@@ -50,12 +51,20 @@ std::optional<std::string> ShowNativeDialog(HWND owner, bool pick_folder,
   }
 
   if (!pick_folder) {
-    COMDLG_FILTERSPEC filters[] = {
-        {L"Audio & Playlist Files",
-         L"*.mp3;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.wma;*.aiff;*.ape;*.wv;*.m3u;*.m3u8"},
-        {L"All Files", L"*.*"},
-    };
-    dialog->SetFileTypes(2, filters);
+    if (pick_image) {
+      COMDLG_FILTERSPEC filters[] = {
+          {L"Image Files", L"*.png;*.jpg;*.jpeg;*.webp;*.bmp"},
+          {L"All Files", L"*.*"},
+      };
+      dialog->SetFileTypes(2, filters);
+    } else {
+      COMDLG_FILTERSPEC filters[] = {
+          {L"Audio & Playlist Files",
+           L"*.mp3;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.wma;*.aiff;*.ape;*.wv;*.m3u;*.m3u8"},
+          {L"All Files", L"*.*"},
+      };
+      dialog->SetFileTypes(2, filters);
+    }
   }
 
   hr = dialog->Show(owner);
@@ -128,7 +137,14 @@ bool FlutterWindow::OnCreate() {
             result->Success();
           }
         } else if (call.method_name() == "pickAudioFile") {
-          auto picked = ShowNativeDialog(hwnd, false, title);
+          auto picked = ShowNativeDialog(hwnd, false, title, false);
+          if (picked.has_value()) {
+            result->Success(flutter::EncodableValue(*picked));
+          } else {
+            result->Success();
+          }
+        } else if (call.method_name() == "pickImageFile") {
+          auto picked = ShowNativeDialog(hwnd, false, title, true);
           if (picked.has_value()) {
             result->Success(flutter::EncodableValue(*picked));
           } else {
