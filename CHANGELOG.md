@@ -17,6 +17,10 @@
 - Backfilled `date_added` from file creation time on v0.1->v0.2 upgrade without wiping library/playlists, and pruned deleted tracks on rescan.
 - Updated default accent to sage green (`#7FBF8A`), centered bottom bar controls on window, and smoothed audio panel sliders with synced number boxes.
 
+### Known Issues / Pending Manual Verification
+- GPU frame-time profiling (`≥60 fps` on 658+ FLAC libraries), Windows SMTC hardware media key testing, combined Pitch + 10-band EQ `lavfi` listening check, and multi-monitor window-restore edge cases are pending manual verification on target hardware.
+- Unsigned Windows builds may trigger SmartScreen (*"Windows protected your PC"*).
+
 ## [0.1.0] - 2026-11-30 (Initial Beta)
 ### Added
 - Core Windows desktop shell with custom title bar, Material 3 dynamic accent theming, and close-to-quit.

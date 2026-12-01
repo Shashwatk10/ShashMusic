@@ -2,31 +2,42 @@
   <img src="assets/branding/logo.png" width="128" alt="Shash Music Logo" />
 </p>
 
-<h1 align="center">Shash Music (v0.1.0 Beta)</h1>
+<h1 align="center">Shash Music (v0.2.0 Pre-release)</h1>
 
 <p align="center">
-  A local-first, offline-capable Material 3 music player for Windows 10/11 x64.<br/>
-  Created by <a href="https://github.com/Shashwatk10">Shashwat Kushwaha</a> · Licensed under <a href="LICENSE">GPL-3.0-only</a>
+  A local-first, offline-capable Adaptive music player for Windows 10/11 x64.<br/>
+  Created by <a href="https://github.com/Shashwatk10">Shashwat Kushwaha</a> (<a href="https://www.linkedin.com/in/shashwat-kushwaha/">LinkedIn</a>) · Licensed under <a href="LICENSE">GPL-3.0-only</a>
 </p>
 
 ---
 
-> **Beta Notice:** Shash Music is currently in **v0.1.0 beta**. Unsigned Windows builds/installers may trigger a Windows SmartScreen warning ("Windows protected your PC") until code-signed.
+> **Pre-release & SmartScreen Notice:** Shash Music `v0.2.0` is an unsigned pre-release build. Windows may show a SmartScreen prompt (*"Windows protected your PC"*). To launch it, click **More info** → **Run anyway**, or build directly from source below.
 
 ## Features
 
-- **Local-First & Offline:** Plays your local FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, and WV files via `media_kit` (`libmpv`) with SQLite library indexing. No accounts, ads, telemetry, or automatic updates.
-- **Library Views:** Albums grid, virtualized Tracks table, Artists, Folders browser, Playlists (with built-in *Liked songs* and *History*, plus M3U/M3U8 import & export), Album/Artist/Genre detail pages, and live search.
-- **Now Playing Showpiece:** Custom GLSL fluid shader background derived from album art colors, calm gradient & custom image modes, shared animated `WaveSeekBar`, fullscreen mode, and rising cover transition.
-- **Lyrics:** Embedded ID3 `SYLT`/`USLT`, Vorbis/FLAC `SYNCEDLYRICS`/`LYRICS`, MP4, and LRC timestamps (including multi-timestamp & enhanced word sync), plus optional [LRCLIB](https://lrclib.net) lookup cached locally in `lyrics.db`.
-- **Audio Controls:** Speed, pitch, volume boost, dual-player crossfade, ReplayGain, exclusive audio switch, 10-band equalizer, sleep timer, and safe copy-swap tag editor.
-- **Windows Integration:** Native Win32 file/folder picker, Recycle Bin delete, Explorer reveal, taskbar progress, and close-to-quit.
+- **Local-First & Offline:** Plays local FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, and WV files via `media_kit` (`libmpv`) with SQLite library indexing (`library.db`). Upgrades from `v0.1.0` preserve your library, playlists, and settings.
+- **Library Views:** Albums grid, Tracks table (fixed header, borders, flush-left covers, hover checkboxes, horizontal scroll, clickable links) & Tracks grid view, Artists, Folders browser, Playlists (*Liked songs*, *History*, M3U/M3U8 import & export), Album/Artist/Genre detail pages with container-transform transitions, and live search.
+- **Now Playing:** Custom GLSL fluid shader background derived from album art colors, static solid color & custom image modes, shared animated `WaveSeekBar`, clickable artist links, and fullscreen mode.
+- **Lyrics & Customization:** Embedded ID3 `SYLT`/`USLT`, Vorbis/FLAC, MP4, and LRC timestamps (including enhanced word sync), plus customizable lyrics visibility, font size range (`12–128`), alignment, searchable system font picker, text color, and border color.
+- **Audio Controls:** Independent speed, pitch, volume boost, dual-player crossfade, ReplayGain, exclusive audio switch, 10-band equalizer, sleep timer, and safe copy-swap tag editor.
+- **Windows Integration:** Native C++/WinRT System Media Transport Controls (SMTC), taskbar playback progress, Win32 file/folder picker, Recycle Bin delete, Explorer reveal, and window size/position restore.
+
+## Download & Install (Windows 10/11 x64)
+
+1. Download `ShashMusic-0.2.0-windows-x64-portable.zip` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/Shashwatk10/ShashMusic/releases) page.
+2. *(Optional)* Verify the checksum in PowerShell:
+   ```powershell
+   Get-FileHash .\ShashMusic-0.2.0-windows-x64-portable.zip -Algorithm SHA256
+   ```
+3. Extract the zip archive to any folder (e.g. `C:\Apps\ShashMusic\`).
+4. Run `shash_music.exe`.
 
 ## Build from Source (Windows 10/11 x64)
 
 ### Prerequisites
 - [Flutter SDK](https://docs.flutter.dev/get-started/install/windows) (3.x+)
 - Visual Studio 2022 (or Build Tools) with **Desktop development with C++**
+- Windows **Developer Mode** enabled (`start ms-settings:developers`) for plugin symlink support
 
 ### Commands
 ```powershell
@@ -42,15 +53,20 @@ flutter build windows --release
 ```
 The compiled executable and required DLLs will be in `build\windows\x64\runner\Release\`.
 
-To run tests and static analysis:
+To run static analysis and tests:
 ```powershell
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 ```
 
-## Privacy & Legal
+## Online Lyrics Privacy Note
 
-- **License:** [GPL-3.0-only](LICENSE) — Copyright (C) 2026 Shashwat Kushwaha
-- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — No telemetry or servers; optional LRCLIB requests are off by default until enabled.
+Shash Music collects **no telemetry, analytics, or personal data**. If you opt in to **Find missing lyrics online** (off by default), the app queries [LRCLIB](https://lrclib.net) using only the track title, artist, album, and duration, and caches results locally in `lyrics.db`. Disabling this option disables all network requests.
+
+## Credits & Legal
+
+- **Author:** Shashwat Kushwaha — [GitHub](https://github.com/Shashwatk10) · [LinkedIn](https://www.linkedin.com/in/shashwat-kushwaha/)
+- **License:** [GPL-3.0-only](LICENSE)
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md)
 - **Terms of Use:** [TERMS.md](TERMS.md)
 - **Third-Party Licenses:** [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)
