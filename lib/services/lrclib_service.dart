@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
@@ -33,15 +34,25 @@ class LrclibService {
         plain_lyrics  TEXT,
         instrumental  INTEGER NOT NULL DEFAULT 0,
         not_found     INTEGER NOT NULL DEFAULT 0,
+        is_online     INTEGER NOT NULL DEFAULT 1,
         fetched_at    INTEGER NOT NULL
       );
     ''');
+    // Migrate existing v0.1/v0.2 lyrics_cache tables without wiping.
+    final cols = _db.select('PRAGMA table_info(lyrics_cache)');
+    final hasIsOnline = cols.any((r) => r['name'] == 'is_online');
+    if (!hasIsOnline) {
+      _db.execute(
+          'ALTER TABLE lyrics_cache ADD COLUMN is_online INTEGER NOT NULL DEFAULT 1');
+    }
   }
 
   final Database _db;
   final String _baseUrl;
   final Duration _timeout;
   final void Function(String message)? _logger;
+  int _cacheVersion = 0;
+  int get cacheVersion => _cacheVersion;
 
   static const Duration _notFoundTtl = Duration(days: 7);
 
@@ -57,10 +68,19 @@ class LrclibService {
     required bool onlineEnabled,
     TrackLyrics? Function(String filePath)? embeddedExtractor,
   }) async {
-    // 1. Embedded
-    final extractor = embeddedExtractor ?? LyricsParser.extractFromFile;
-    final embedded = extractor(track.filePath);
+    // 1. Embedded & local sidecar (.lrc) lyrics (always off UI isolate when reading disk)
+    final TrackLyrics? embedded;
+    if (embeddedExtractor != null) {
+      embedded = embeddedExtractor(track.filePath);
+    } else {
+      final path = track.filePath;
+      embedded = await Isolate.run(() => LyricsParser.extractFromFile(path));
+    }
     if (embedded != null && !embedded.isEmpty) return embedded;
+    if (track.lyrics != null && track.lyrics!.trim().isNotEmpty) {
+      final parsed = LyricsParser.parseText(track.lyrics!);
+      if (!parsed.isEmpty) return parsed;
+    }
 
     // 2. Local cache
     final key = _cacheKey(track);
@@ -198,7 +218,8 @@ class LrclibService {
   }
 
   void clearCache() {
-    _db.execute('DELETE FROM lyrics_cache');
+    _db.execute('DELETE FROM lyrics_cache WHERE is_online = 1');
+    _cacheVersion++;
   }
 
   void dispose() {

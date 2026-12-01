@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_taglib/flutter_taglib.dart';
+import 'package:path/path.dart' as p;
 import 'package:shash_music/data/models/lyric_line.dart';
 
 /// Parses embedded lyrics from audio files (ID3 SYLT/USLT, Vorbis/FLAC, MP4,
@@ -58,6 +59,18 @@ class LyricsParser {
         tag.close();
       }
     }
+
+    // 4. Local .lrc sidecar file next to the audio file.
+    try {
+      final lrcFile = File(p.setExtension(filePath, '.lrc'));
+      if (lrcFile.existsSync()) {
+        final raw = lrcFile.readAsStringSync();
+        if (raw.trim().isNotEmpty) {
+          final parsed = parseText(raw);
+          if (!parsed.isEmpty) return parsed;
+        }
+      }
+    } catch (_) {}
 
     return null;
   }

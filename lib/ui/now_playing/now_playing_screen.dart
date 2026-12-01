@@ -67,6 +67,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   bool _isFullscreen = false;
 
   String? _loadedLyricsPath;
+  int _loadedCacheVersion = -1;
   TrackLyrics? _lyrics;
   final Map<String, TrackLyricsMode> _perTrackMode = {};
   final Map<String, double> _perTrackOffset = {};
@@ -91,13 +92,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Future<void> _ensureLyricsLoaded(Track? track) async {
     if (track == null) return;
-    if (_loadedLyricsPath == track.filePath) return;
+    final lrclib = context.read<LrclibService>();
+    if (_loadedLyricsPath == track.filePath &&
+        _loadedCacheVersion == lrclib.cacheVersion) {
+      return;
+    }
     _loadedLyricsPath = track.filePath;
+    _loadedCacheVersion = lrclib.cacheVersion;
     _lyrics = null;
 
     final path = track.filePath;
     final onlineEnabled = context.read<SettingsService>().onlineLyricsEnabled;
-    final lrclib = context.read<LrclibService>();
     final parsed = await lrclib.resolveLyrics(
       track,
       onlineEnabled: onlineEnabled,
@@ -344,20 +349,30 @@ class _NowPlayingTopBar extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onPanStart: (_) => windowManager.startDragging(),
-          child: SizedBox(
-            height: 36,
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                const Text(
-                  AppConstants.appName,
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+        SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              const Text(
+                AppConstants.appName,
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) => windowManager.startDragging(),
+                  onDoubleTap: () async {
+                    if (await windowManager.isMaximized()) {
+                      await windowManager.unmaximize();
+                    } else {
+                      await windowManager.maximize();
+                    }
+                  },
+                  child: const SizedBox.expand(),
                 ),
-                const Spacer(),
-                IconButton(
+              ),
+              IconButton(
                   icon: const Icon(Icons.remove, size: 16, color: Colors.white70),
                   tooltip: 'Minimize',
                   onPressed: windowManager.minimize,
@@ -381,7 +396,6 @@ class _NowPlayingTopBar extends StatelessWidget {
               ],
             ),
           ),
-        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Padding(

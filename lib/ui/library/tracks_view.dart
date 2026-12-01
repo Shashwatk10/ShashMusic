@@ -446,14 +446,11 @@ class _TrackRow extends StatefulWidget {
 }
 
 class _TrackRowState extends State<_TrackRow> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final border = cs.outlineVariant.withValues(alpha: 0.22);
-    final showCheckbox = _hovered || widget.selected;
 
     Widget cell(double width, Widget child) {
       return Container(
@@ -468,56 +465,41 @@ class _TrackRowState extends State<_TrackRow> {
       );
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        onSecondaryTapDown: (d) => showTrackContextMenu(
+    return InkWell(
+      onTap: widget.onTap,
+      onSecondaryTapDown: (d) => showTrackContextMenu(
+        context: context,
+        track: widget.track,
+        globalPosition: d.globalPosition,
+        onDeleted: widget.onChanged,
+        onRefreshed: widget.onChanged,
+      ),
+      onLongPress: () {
+        final box = context.findRenderObject() as RenderBox?;
+        final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+        showTrackContextMenu(
           context: context,
           track: widget.track,
-          globalPosition: d.globalPosition,
+          globalPosition: pos,
           onDeleted: widget.onChanged,
           onRefreshed: widget.onChanged,
+        );
+      },
+      child: Container(
+        height: 52,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: border, width: 1)),
         ),
-        onLongPress: () {
-          final box = context.findRenderObject() as RenderBox?;
-          final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-          showTrackContextMenu(
-            context: context,
-            track: widget.track,
-            globalPosition: pos,
-            onDeleted: widget.onChanged,
-            onRefreshed: widget.onChanged,
-          );
-        },
-        child: Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? cs.primary.withValues(alpha: 0.08)
-                : null,
-            border: Border(bottom: BorderSide(color: border, width: 1)),
-          ),
           child: Row(
             children: [
-              Container(
-                width: widget.cols.cover,
-                height: 52,
-                decoration: BoxDecoration(
-                  border: Border(right: BorderSide(color: border, width: 1)),
+                Container(
+                  width: widget.cols.cover,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    border: Border(right: BorderSide(color: border, width: 1)),
+                  ),
+                  child: _buildTrackCover(widget.track, cs, cacheSize: 104),
                 ),
-                child: showCheckbox
-                    ? Container(
-                        color: cs.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: Checkbox(
-                          value: widget.selected,
-                          onChanged: (_) => widget.onToggleSelect(),
-                        ),
-                      )
-                    : _buildTrackCover(widget.track, cs, cacheSize: 104),
-              ),
               cell(
                 widget.cols.title,
                 Text(
@@ -587,7 +569,6 @@ class _TrackRowState extends State<_TrackRow> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -613,28 +594,20 @@ class _TrackGridCard extends StatefulWidget {
 }
 
 class _TrackGridCardState extends State<_TrackGridCard> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final showCheckbox = _hovered || widget.selected;
     final albumPart = widget.track.album ?? 'Unknown Album';
     final subline = widget.track.year != null
         ? '$albumPart • ${widget.track.year}'
         : albumPart;
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Material(
-        color: widget.selected
-            ? cs.primary.withValues(alpha: 0.12)
-            : cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
           onTap: widget.onTap,
           onSecondaryTapDown: (d) => showTrackContextMenu(
             context: context,
@@ -659,16 +632,7 @@ class _TrackGridCardState extends State<_TrackGridCard> {
               SizedBox(
                 width: 74,
                 height: 74,
-                child: showCheckbox
-                    ? Container(
-                        color: cs.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: Checkbox(
-                          value: widget.selected,
-                          onChanged: (_) => widget.onToggleSelect(),
-                        ),
-                      )
-                    : _buildTrackCover(widget.track, cs, cacheSize: 148),
+                child: _buildTrackCover(widget.track, cs, cacheSize: 148),
               ),
               Expanded(
                 child: Padding(
@@ -708,7 +672,6 @@ class _TrackGridCardState extends State<_TrackGridCard> {
               ),
             ],
           ),
-        ),
       ),
     );
   }

@@ -1,11 +1,16 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 2 (Fluid background) complete on branch `v1.0`
+## Status: Section 3 (Bugs) complete on branch `v1.0`
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
 - [x] **2. Fluid background** — *fixed and verified (shader compiles & builds cleanly; visual comparison on real covers needs manual check)*: replaced `shaders/fluid_bg.frag` with `reference/fluid/fluid_bg_reference.frag` (soft wide low-contrast colour fields, left/bottom darkening for lyrics & controls, `0.42` luminance limit, 255-level dither), continuous `uTime`, Dart-side 750ms `Color.lerp` crossfades for `uC0..uC3`.
-- [ ] **3. Bugs (pitch, lyrics cache, online lyrics default, floating window, tracks checkbox)** — *not started*
+- [x] **3. Bugs (pitch, lyrics cache, online lyrics default, floating window, tracks checkbox)** — *fixed and verified*:
+  1. `AudioService`: `PlayerConfiguration(pitch: true)` on both players + unified `audio-pitch-correction`/`speed`/`scaletempo:scale` + `lavfi` EQ filter chain + live `AppLogger` logging (listening test needs manual check).
+  2. `LrclibService` + `LyricsParser`: added `.lrc` sidecar support & off-UI-isolate extraction; `clearCache()` deletes only `WHERE is_online = 1` and increments `cacheVersion` (`lrclib_service_test.dart` passes).
+  3. `SettingsService.onlineLyricsEnabled` defaults to `false`; removed first-launch online lyrics dialog; updated `PRIVACY.md`.
+  4. Restricted window drag & double-click maximize/restore to empty title bar spacer in `TitleBar` and `NowPlayingTopBar`.
+  5. Removed hover/selection checkbox overlay from `TracksView` table & grid covers.
 - [ ] **4. Hover and click feedback** — *not started*
 - [ ] **5. Header, navigation, tags** — *not started*
 - [ ] **6. Search** — *not started*

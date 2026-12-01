@@ -73,68 +73,72 @@ class _TitleBarState extends State<TitleBar> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onPanStart: (_) => windowManager.startDragging(),
-      onDoubleTap: _onMaximizeRestore,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 56,
-        decoration: BoxDecoration(
-          color: widget.isScrolled
-              ? Color.alphaBlend(
-                  colorScheme.primary.withValues(alpha: 0.06),
-                  colorScheme.surfaceContainerHigh,
-                )
-              : colorScheme.surface,
-          border: widget.isScrolled
-              ? Border(
-                  bottom: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.28),
-                  ),
-                )
-              : null,
-        ),
-        child: Row(
-          children: [
-            // App icon.
-            const SizedBox(width: 12),
-            Image.asset(
-              'assets/branding/logo.png',
-              width: 24,
-              height: 24,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.music_note,
-                size: 24,
-                color: colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 16),
-
-            // Library tabs.
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(widget.tabs.length, (i) {
-                      final isActive = i == widget.currentTabIndex;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: _TabButton(
-                          label: widget.tabs[i],
-                          isActive: isActive,
-                          onTap: () => widget.onTabChanged(i),
-                        ),
-                      );
-                    }),
-                  ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      height: 56,
+      decoration: BoxDecoration(
+        color: widget.isScrolled
+            ? Color.alphaBlend(
+                colorScheme.primary.withValues(alpha: 0.06),
+                colorScheme.surfaceContainerHigh,
+              )
+            : colorScheme.surface,
+        border: widget.isScrolled
+            ? Border(
+                bottom: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.28),
                 ),
+              )
+            : null,
+      ),
+      child: Row(
+        children: [
+          // App icon.
+          const SizedBox(width: 12),
+          Image.asset(
+            'assets/branding/logo.png',
+            width: 24,
+            height: 24,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, _, _) => Icon(
+              Icons.music_note,
+              size: 24,
+              color: colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 16),
+
+          // Library tabs.
+          Flexible(
+            fit: FlexFit.loose,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(widget.tabs.length, (i) {
+                  final isActive = i == widget.currentTabIndex;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: _TabButton(
+                      label: widget.tabs[i],
+                      isActive: isActive,
+                      onTap: () => widget.onTabChanged(i),
+                    ),
+                  );
+                }),
               ),
             ),
+          ),
+
+          // Empty draggable title bar area (only empty space drags/double-clicks).
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => windowManager.startDragging(),
+              onDoubleTap: _onMaximizeRestore,
+              child: const SizedBox.expand(),
+            ),
+          ),
 
             // Search box (~400x44 on wide windows, shrinks gracefully when narrow).
             LayoutBuilder(
@@ -235,7 +239,6 @@ class _TitleBarState extends State<TitleBar> {
             const SizedBox(width: 2),
           ],
         ),
-      ),
     );
   }
 }

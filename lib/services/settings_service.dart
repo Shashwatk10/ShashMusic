@@ -147,7 +147,7 @@ class SettingsService extends ChangeNotifier {
   }
 
   bool get onlineLyricsEnabled =>
-      _prefs.getBool(_kOnlineLyricsEnabled) ?? true;
+      _prefs.getBool(_kOnlineLyricsEnabled) ?? false;
 
   set onlineLyricsEnabled(bool value) {
     _prefs.setBool(_kOnlineLyricsEnabled, value);
