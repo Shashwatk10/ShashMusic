@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/core/motion.dart';
@@ -37,6 +39,7 @@ class _AlbumsViewState extends State<AlbumsView>
   bool _wasScanning = false;
   final ScrollController _scrollController = ScrollController();
   int _lastPrecacheIndex = -1;
+  Timer? _precacheTimer;
   int _loadGen = 0;
 
   @override
@@ -65,6 +68,7 @@ class _AlbumsViewState extends State<AlbumsView>
 
   @override
   void dispose() {
+    _precacheTimer?.cancel();
     _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
@@ -72,14 +76,22 @@ class _AlbumsViewState extends State<AlbumsView>
 
   void _onScroll() {
     if (!_scrollController.hasClients || _visible.isEmpty) return;
-    final approxRow = (_scrollController.offset / 240).floor();
-    final startIdx = (approxRow * 5).clamp(0, _visible.length);
-    if ((startIdx - _lastPrecacheIndex).abs() < 5) return;
-    _lastPrecacheIndex = startIdx;
-    final end = (startIdx + 12).clamp(0, _visible.length);
-    for (var i = startIdx; i < end; i++) {
-      CoverThumbnailService.precache(context, _visible[i].coverPath, targetWidth: 400);
-    }
+    _precacheTimer?.cancel();
+    _precacheTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || !_scrollController.hasClients || _visible.isEmpty) return;
+      final approxRow = (_scrollController.offset / 240).floor();
+      final startIdx = (approxRow * 5).clamp(0, _visible.length);
+      if ((startIdx - _lastPrecacheIndex).abs() < 4) return;
+      _lastPrecacheIndex = startIdx;
+      final end = (startIdx + 4).clamp(0, _visible.length);
+      for (var i = startIdx; i < end; i++) {
+        CoverThumbnailService.precache(
+          context,
+          _visible[i].coverPath,
+          targetWidth: 400,
+        );
+      }
+    });
   }
 
   void _onScannerChanged() {

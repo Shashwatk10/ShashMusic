@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -39,6 +40,7 @@ class _TracksViewState extends State<TracksView>
   bool _wasScanning = false;
   final ScrollController _scrollController = ScrollController();
   int _lastPrecacheIndex = -1;
+  Timer? _precacheTimer;
   int _loadGen = 0;
 
   @override
@@ -68,6 +70,7 @@ class _TracksViewState extends State<TracksView>
 
   @override
   void dispose() {
+    _precacheTimer?.cancel();
     _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
@@ -75,17 +78,25 @@ class _TracksViewState extends State<TracksView>
 
   void _onScroll() {
     if (!_scrollController.hasClients || _visible.isEmpty) return;
-    final approxIdx = _gridView
-        ? (_scrollController.offset / 86).floor() * 4
-        : (_scrollController.offset / 52).floor();
-    final startIdx = approxIdx.clamp(0, _visible.length);
-    if ((startIdx - _lastPrecacheIndex).abs() < 6) return;
-    _lastPrecacheIndex = startIdx;
-    final end = (startIdx + 14).clamp(0, _visible.length);
-    final w = _gridView ? 148 : 104;
-    for (var i = startIdx; i < end; i++) {
-      CoverThumbnailService.precache(context, _visible[i].coverPath, targetWidth: w);
-    }
+    _precacheTimer?.cancel();
+    _precacheTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || !_scrollController.hasClients || _visible.isEmpty) return;
+      final approxIdx = _gridView
+          ? (_scrollController.offset / 86).floor() * 4
+          : (_scrollController.offset / 52).floor();
+      final startIdx = approxIdx.clamp(0, _visible.length);
+      if ((startIdx - _lastPrecacheIndex).abs() < 6) return;
+      _lastPrecacheIndex = startIdx;
+      final end = (startIdx + 4).clamp(0, _visible.length);
+      final w = _gridView ? 148 : 104;
+      for (var i = startIdx; i < end; i++) {
+        CoverThumbnailService.precache(
+          context,
+          _visible[i].coverPath,
+          targetWidth: w,
+        );
+      }
+    });
   }
 
   void _onScannerChanged() {

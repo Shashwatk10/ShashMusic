@@ -17,7 +17,8 @@ class CoverThumbnailService {
   static final Map<String, String> _thumbPathCache = {};
   static final Set<String> _inFlight = {};
   static int _activeJobs = 0;
-  static const int _maxConcurrent = 3;
+  static const int _maxConcurrent = 2;
+  static const int _maxPathCacheEntries = 500;
 
   /// Returns the cached thumbnail path if it already exists on disk, or
   /// schedules background thumbnail generation and returns [coverPath] for now.
@@ -43,12 +44,13 @@ class CoverThumbnailService {
     int targetWidth = 300,
   }) async {
     if (coverPath == null || coverPath.isEmpty || !context.mounted) return;
+    if (_activeJobs >= _maxConcurrent) return;
     final resolved = resolvePath(coverPath, targetWidth);
     final file = File(resolved);
     if (!file.existsSync()) return;
     try {
       final provider = ResizeImage(FileImage(file), width: targetWidth);
-      await precacheImage(provider, context);
+      await precacheImage(provider, context, onError: (_, _) {});
     } catch (_) {}
   }
 
@@ -68,18 +70,18 @@ class CoverThumbnailService {
     if (_inFlight.contains(key) || _activeJobs >= _maxConcurrent) return;
     _inFlight.add(key);
     _activeJobs++;
+    ui.Codec? codec;
+    ui.FrameInfo? frame;
     try {
       final src = File(coverPath);
       if (!src.existsSync()) return;
       final bytes = await src.readAsBytes();
-      final codec = await ui.instantiateImageCodec(
+      codec = await ui.instantiateImageCodec(
         bytes,
         targetWidth: targetWidth,
       );
-      final frame = await codec.getNextFrame();
+      frame = await codec.getNextFrame();
       final bd = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-      frame.image.dispose();
-      codec.dispose();
       if (bd == null) return;
 
       final outFile = File(thumbPath);
@@ -87,10 +89,15 @@ class CoverThumbnailService {
         outFile.parent.createSync(recursive: true);
       }
       await outFile.writeAsBytes(bd.buffer.asUint8List(), flush: false);
+      if (_thumbPathCache.length >= _maxPathCacheEntries) {
+        _thumbPathCache.remove(_thumbPathCache.keys.first);
+      }
       _thumbPathCache[key] = thumbPath;
     } catch (_) {
       // Fall back to original coverPath if thumbnail generation fails.
     } finally {
+      frame?.image.dispose();
+      codec?.dispose();
       _inFlight.remove(key);
       _activeJobs--;
     }

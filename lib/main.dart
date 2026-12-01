@@ -18,9 +18,9 @@ import 'package:shash_music/services/app_logger.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Generous cover-art memory cache for hitch-free scrolling.
-  PaintingBinding.instance.imageCache.maximumSize = 2000;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 256 * 1024 * 1024;
+  // Bounded cover-art memory cache for smooth scrolling without GPU bloat.
+  PaintingBinding.instance.imageCache.maximumSize = 500;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 128 * 1024 * 1024;
 
   final localAppData = Platform.environment['LOCALAPPDATA'];
   if (localAppData != null && localAppData.isNotEmpty) {
