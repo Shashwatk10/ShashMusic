@@ -74,7 +74,7 @@ class LrclibService {
       embedded = embeddedExtractor(track.filePath);
     } else {
       final path = track.filePath;
-      embedded = await Isolate.run(() => LyricsParser.extractFromFile(path));
+      embedded = await Isolate.run(() => _extractLyricsInIsolate(path));
     }
     if (embedded != null && !embedded.isEmpty) return embedded;
     if (track.lyrics != null && track.lyrics!.trim().isNotEmpty) {
@@ -260,3 +260,6 @@ class _CachedEntry {
     return null;
   }
 }
+
+TrackLyrics? _extractLyricsInIsolate(String path) =>
+    LyricsParser.extractFromFile(path);

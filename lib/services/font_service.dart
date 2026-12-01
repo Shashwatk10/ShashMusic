@@ -39,38 +39,9 @@ class SystemFontService {
         p.join(localAppData, 'Microsoft', 'Windows', 'Fonts'),
     ];
 
-    final entries = await Isolate.run(() {
-      final byName = <String, InstalledFontEntry>{};
-      for (final dirPath in dirs) {
-        final dir = Directory(dirPath);
-        if (!dir.existsSync()) continue;
-        try {
-          for (final entity in dir.listSync()) {
-            if (entity is! File) continue;
-            final ext = p.extension(entity.path).toLowerCase();
-            if (ext != '.ttf' && ext != '.otf') continue;
-            final base = p.basenameWithoutExtension(entity.path);
-            if (base.isEmpty) continue;
-            byName.putIfAbsent(
-              base.toLowerCase(),
-              () => InstalledFontEntry(
-                name: base,
-                familyGroup: _familyGroupFor(base),
-                filePath: entity.path,
-              ),
-            );
-          }
-        } catch (_) {}
-      }
-      final list = byName.values.toList()
-        ..sort((a, b) {
-          final g = a.familyGroup
-              .toLowerCase()
-              .compareTo(b.familyGroup.toLowerCase());
-          return g != 0 ? g : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
-      return list;
-    });
+    final dirsCopy = List<String>.from(dirs);
+    final entries =
+        await Isolate.run(() => _discoverFontsInIsolate(dirsCopy));
 
     _cachedEntries = entries;
     return entries;
@@ -131,4 +102,37 @@ class SystemFontService {
       return null;
     }
   }
+}
+
+/// Discovers installed system fonts off the UI isolate with plain paths only.
+List<InstalledFontEntry> _discoverFontsInIsolate(List<String> dirs) {
+  final byName = <String, InstalledFontEntry>{};
+  for (final dirPath in dirs) {
+    final dir = Directory(dirPath);
+    if (!dir.existsSync()) continue;
+    try {
+      for (final entity in dir.listSync()) {
+        if (entity is! File) continue;
+        final ext = p.extension(entity.path).toLowerCase();
+        if (ext != '.ttf' && ext != '.otf') continue;
+        final base = p.basenameWithoutExtension(entity.path);
+        if (base.isEmpty) continue;
+        byName.putIfAbsent(
+          base.toLowerCase(),
+          () => InstalledFontEntry(
+            name: base,
+            familyGroup: SystemFontService._familyGroupFor(base),
+            filePath: entity.path,
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+  final list = byName.values.toList()
+    ..sort((a, b) {
+      final g =
+          a.familyGroup.toLowerCase().compareTo(b.familyGroup.toLowerCase());
+      return g != 0 ? g : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+  return list;
 }

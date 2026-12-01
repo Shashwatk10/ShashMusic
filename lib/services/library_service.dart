@@ -15,19 +15,12 @@ class LibraryService {
 
   final AppDatabase _db;
 
-  Future<T> _read<T>(T Function(AppDatabase db) fn) async {
+  Future<T> _read<T>(T Function(AppDatabase db) fn) {
     final path = _db.dbPath;
     if (path == ':memory:') {
-      return fn(_db);
+      return Future.value(fn(_db));
     }
-    return Isolate.run(() {
-      final ro = AppDatabase.readOnly(path);
-      try {
-        return fn(ro);
-      } finally {
-        ro.dispose();
-      }
-    });
+    return Isolate.run(() => _readInIsolate(path, fn));
   }
 
   Future<List<Album>> getAlbums() => _read((db) => db.getAllAlbums());
@@ -69,4 +62,13 @@ class LibraryService {
 
   Future<List<Album>> getAlbumsByGenre(String genre) =>
       _read((db) => db.getAlbumsByGenre(genre));
+}
+
+T _readInIsolate<T>(String path, T Function(AppDatabase db) fn) {
+  final ro = AppDatabase.readOnly(path);
+  try {
+    return fn(ro);
+  } finally {
+    ro.dispose();
+  }
 }
