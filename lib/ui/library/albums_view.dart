@@ -45,7 +45,7 @@ class _AlbumsViewState extends State<AlbumsView>
   void initState() {
     super.initState();
     final settings = context.read<SettingsService>();
-    _sortBy = settings.getTabSort('albums', 'Title');
+    _sortBy = settings.getTabSort('albums', 'Date Added');
     _ascending = settings.getTabAscending('albums');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
@@ -109,12 +109,18 @@ class _AlbumsViewState extends State<AlbumsView>
                 (a.artist ?? '').toLowerCase().contains(q))
             .toList();
     list.sort((a, b) {
-      final cmp = switch (_sortBy) {
-        'Artist' => (a.artist ?? '').toLowerCase().compareTo((b.artist ?? '').toLowerCase()),
+      var cmp = switch (_sortBy) {
         'Year' => (a.year ?? 0).compareTo(b.year ?? 0),
-        'Track count' => a.trackCount.compareTo(b.trackCount),
+        'Date Added' => (a.dateAdded ?? DateTime.fromMillisecondsSinceEpoch(0))
+            .compareTo(b.dateAdded ?? DateTime.fromMillisecondsSinceEpoch(0)),
         _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       };
+      if (cmp == 0) {
+        cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      }
+      if (cmp == 0) {
+        cmp = a.id.compareTo(b.id);
+      }
       return _ascending ? cmp : -cmp;
     });
     return list;
@@ -158,7 +164,7 @@ class _AlbumsViewState extends State<AlbumsView>
         Column(
           children: [
             LibraryToolbar(
-              sortOptions: const ['Title', 'Artist', 'Year', 'Track count'],
+              sortOptions: const ['Year', 'A-Z', 'Date Added'],
               selectedSort: _sortBy,
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),

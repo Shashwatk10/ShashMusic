@@ -43,7 +43,7 @@ class _ArtistsViewState extends State<ArtistsView>
   void initState() {
     super.initState();
     final settings = context.read<SettingsService>();
-    _sortBy = settings.getTabSort('artists', 'A to Z');
+    _sortBy = settings.getTabSort('artists', 'A-Z');
     _ascending = settings.getTabAscending('artists');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
@@ -88,11 +88,8 @@ class _ArtistsViewState extends State<ArtistsView>
         : input.where((a) => a.name.toLowerCase().contains(q)).toList();
 
     filtered.sort((a, b) {
-      final cmp = switch (_sortBy) {
-        'Tracks' => a.trackCount.compareTo(b.trackCount),
-        'Albums' => a.albumCount.compareTo(b.albumCount),
-        _ => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      };
+      var cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (cmp == 0) cmp = a.id.compareTo(b.id);
       return _ascending ? cmp : -cmp;
     });
     return filtered;
@@ -127,7 +124,7 @@ class _ArtistsViewState extends State<ArtistsView>
         Column(
           children: [
             LibraryToolbar(
-              sortOptions: const ['A to Z', 'Tracks', 'Albums'],
+              sortOptions: const ['A-Z'],
               selectedSort: _sortBy,
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),

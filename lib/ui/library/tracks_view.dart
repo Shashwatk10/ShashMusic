@@ -47,7 +47,7 @@ class _TracksViewState extends State<TracksView>
   void initState() {
     super.initState();
     final settings = context.read<SettingsService>();
-    _sortBy = settings.getTabSort('tracks', 'Title');
+    _sortBy = settings.getTabSort('tracks', 'Date Added');
     _ascending = settings.getTabAscending('tracks');
     _gridView = settings.tracksGridView;
     _scanner = context.read<ScannerService>();
@@ -118,10 +118,8 @@ class _TracksViewState extends State<TracksView>
             .toList();
     list.sort((a, b) {
       var cmp = switch (_sortBy) {
-        'Artist' => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
-        'Album' => (a.album ?? '').toLowerCase().compareTo((b.album ?? '').toLowerCase()),
         'Year' => (a.year ?? 0).compareTo(b.year ?? 0),
-        'Date added' => a.dateAdded.compareTo(b.dateAdded),
+        'Date Added' => a.dateAdded.compareTo(b.dateAdded),
         _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       };
       if (cmp == 0) {
@@ -182,7 +180,7 @@ class _TracksViewState extends State<TracksView>
         Column(
           children: [
             LibraryToolbar(
-              sortOptions: const ['Title', 'Artist', 'Album', 'Year', 'Date added'],
+              sortOptions: const ['Year', 'A-Z', 'Date Added'],
               selectedSort: _sortBy,
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),

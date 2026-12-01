@@ -199,6 +199,7 @@ class AppDatabase {
   }
 
   Album _mapAlbum(Row row) {
+    final addedMs = row.keys.contains('date_added') ? row['date_added'] as int? : null;
     return Album(
       id: row['id'] as int,
       title: row['title'] as String,
@@ -206,6 +207,9 @@ class AppDatabase {
       year: row['year'] as int?,
       coverPath: row['cover_path'] as String?,
       trackCount: row['track_count'] as int? ?? 0,
+      dateAdded: addedMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(addedMs)
+          : null,
     );
   }
 
@@ -465,7 +469,7 @@ class AppDatabase {
 
   List<Album> getAllAlbums() {
     final result = _db.select('''
-      SELECT a.*, COUNT(t.id) AS track_count
+      SELECT a.*, COUNT(t.id) AS track_count, MAX(t.date_added) AS date_added
       FROM albums a
       LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
       GROUP BY a.id
