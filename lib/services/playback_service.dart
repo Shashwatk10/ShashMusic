@@ -119,13 +119,19 @@ class PlaybackService extends ChangeNotifier {
   double get volume => _volume;
 
   // ── Playback commands ─────────────────────────────────────────────────
+  Timer? _postSkipDebounce;
+
   Future<void> _startTrack(Track track) async {
-    _smtc.updateTrack(track);
-    if (track.id > 0) {
-      _db?.addToHistory(track.id);
-    }
     saveState();
-    _prewarmPalettes();
+    _postSkipDebounce?.cancel();
+    _postSkipDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (_queue.currentTrack?.filePath != track.filePath) return;
+      _smtc.updateTrack(track);
+      if (track.id > 0) {
+        _db?.addToHistory(track.id);
+      }
+      _prewarmPalettes();
+    });
     await _audio.play(track.filePath);
   }
 
@@ -181,8 +187,8 @@ class PlaybackService extends ChangeNotifier {
   Future<void> playNext() async {
     if (_queue.next()) {
       final track = _queue.currentTrack;
-      if (track != null) await _startTrack(track);
       notifyListeners();
+      if (track != null) await _startTrack(track);
     } else {
       await _audio.stop();
       notifyListeners();
@@ -198,8 +204,8 @@ class PlaybackService extends ChangeNotifier {
     }
     if (_queue.previous()) {
       final track = _queue.currentTrack;
-      if (track != null) await _startTrack(track);
       notifyListeners();
+      if (track != null) await _startTrack(track);
     }
   }
 
@@ -348,6 +354,7 @@ class PlaybackService extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _postSkipDebounce?.cancel();
     _sleepTimer?.cancel();
     _completionSub.cancel();
     _playingSub.cancel();

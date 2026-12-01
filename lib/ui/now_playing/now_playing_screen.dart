@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -82,8 +83,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     );
   }
 
+  Timer? _lyricsDebounce;
+
   @override
   void dispose() {
+    _lyricsDebounce?.cancel();
     if (_isFullscreen) {
       windowManager.setFullScreen(false);
     }
@@ -101,14 +105,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     _loadedCacheVersion = lrclib.cacheVersion;
     _lyrics = null;
 
+    _lyricsDebounce?.cancel();
     final path = track.filePath;
     final onlineEnabled = context.read<SettingsService>().onlineLyricsEnabled;
-    final parsed = await lrclib.resolveLyrics(
-      track,
-      onlineEnabled: onlineEnabled,
-    );
-    if (!mounted || _loadedLyricsPath != path) return;
-    setState(() => _lyrics = parsed);
+    _lyricsDebounce = Timer(const Duration(milliseconds: 150), () async {
+      if (!mounted || _loadedLyricsPath != path) return;
+      final parsed = await lrclib.resolveLyrics(
+        track,
+        onlineEnabled: onlineEnabled,
+      );
+      if (!mounted || _loadedLyricsPath != path) return;
+      setState(() => _lyrics = parsed);
+    });
   }
 
   Future<void> _toggleFullscreen() async {

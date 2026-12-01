@@ -36,6 +36,16 @@ class AudioService {
   Timer? _fadeTimer;
   bool _disposed = false;
   int _playGeneration = 0;
+  Future<void> _commandQueue = Future<void>.value();
+
+  Future<void> _enqueue(Future<void> Function() fn) {
+    final next = _commandQueue.then((_) async {
+      if (_disposed) return;
+      await fn();
+    });
+    _commandQueue = next.catchError((Object _) {});
+    return next;
+  }
 
   // ── Streams ───────────────────────────────────────────────────────────
   Stream<Duration> get positionStream =>
@@ -59,32 +69,39 @@ class AudioService {
   int get crossfadeSeconds => _crossfadeSeconds;
 
   // ── Controls ──────────────────────────────────────────────────────────
-  Future<void> play(String filePath) async {
+  Future<void> play(String filePath) {
     _fadeTimer?.cancel();
     _fadeTimer = null;
     final gen = ++_playGeneration;
-    if (isTestMode || _disposed) return;
+    if (isTestMode || _disposed) return Future<void>.value();
 
-    if (_crossfadeEnabled && player.state.playing) {
-      await _crossfadeTo(filePath, gen);
-      return;
-    }
-    await _secondaryPlayer.stop();
-    if (_disposed || gen != _playGeneration) return;
-    await player.open(Media(filePath));
-    if (_disposed || gen != _playGeneration) return;
-    await _applyPlaybackParams(player, _effectiveVolume());
+    return _enqueue(() async {
+      if (_disposed || gen != _playGeneration) return;
+      if (_crossfadeEnabled && player.state.playing) {
+        await _crossfadeTo(filePath, gen);
+        return;
+      }
+      await _secondaryPlayer.stop();
+      if (_disposed || gen != _playGeneration) return;
+      await player.open(Media(filePath));
+      if (_disposed || gen != _playGeneration) return;
+      await _applyPlaybackParams(player, _effectiveVolume());
+    });
   }
 
   /// Opens [filePath] in a paused state and seeks to [position] (used on startup restore).
-  Future<void> preparePaused(String filePath, Duration position) async {
-    if (isTestMode || _disposed) return;
-    await player.open(Media(filePath), play: false);
-    if (_disposed) return;
-    await _applyPlaybackParams(player, _effectiveVolume());
-    if (position > Duration.zero) {
-      await player.seek(position);
-    }
+  Future<void> preparePaused(String filePath, Duration position) {
+    if (isTestMode || _disposed) return Future<void>.value();
+    final gen = ++_playGeneration;
+    return _enqueue(() async {
+      if (_disposed || gen != _playGeneration) return;
+      await player.open(Media(filePath), play: false);
+      if (_disposed || gen != _playGeneration) return;
+      await _applyPlaybackParams(player, _effectiveVolume());
+      if (position > Duration.zero && gen == _playGeneration) {
+        await player.seek(position);
+      }
+    });
   }
 
   Future<void> _crossfadeTo(String filePath, int gen) async {
@@ -130,28 +147,33 @@ class AudioService {
 
   double _effectiveVolume() => (_volume * _volumeBoost).clamp(0.0, 200.0);
 
-  Future<void> pause() async {
+  Future<void> pause() {
     _fadeTimer?.cancel();
-    if (isTestMode) return;
-    await player.pause();
-    await _secondaryPlayer.stop();
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() async {
+      await player.pause();
+      await _secondaryPlayer.stop();
+    });
   }
 
-  Future<void> resume() async {
-    if (isTestMode) return;
-    await player.play();
+  Future<void> resume() {
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() => player.play());
   }
 
-  Future<void> stop() async {
+  Future<void> stop() {
     _fadeTimer?.cancel();
-    if (isTestMode) return;
-    await player.stop();
-    await _secondaryPlayer.stop();
+    ++_playGeneration;
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() async {
+      await player.stop();
+      await _secondaryPlayer.stop();
+    });
   }
 
-  Future<void> seek(Duration position) async {
-    if (isTestMode) return;
-    await player.seek(position);
+  Future<void> seek(Duration position) {
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() => player.seek(position));
   }
 
   Future<void> setVolume(double volume) async {

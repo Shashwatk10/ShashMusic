@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,11 +42,22 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   bool _minimized = false;
   bool _tickerEnabled = true;
 
+  Timer? _paletteDebounce;
+  int _paletteGen = 0;
   List<Color> _currPalette = PaletteService.defaultPalette;
+  List<Color> _fromMesh =
+      PaletteService.meshColorsFrom(PaletteService.defaultPalette);
   List<Color> _currMesh =
       PaletteService.meshColorsFrom(PaletteService.defaultPalette);
-  List<Color>? _oldMesh;
-  int _layerVersion = 0;
+
+  List<Color> _displayedMeshColors() {
+    final t = Curves.easeInOut.transform(_fadeController.value);
+    return List<Color>.generate(
+      4,
+      (i) => Color.lerp(_fromMesh[i], _currMesh[i], t) ?? _currMesh[i],
+      growable: false,
+    );
+  }
 
   @override
   void initState() {
@@ -57,11 +69,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       vsync: this,
       duration: const Duration(milliseconds: 750),
       value: 1.0,
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && _oldMesh != null && mounted) {
-          setState(() => _oldMesh = null);
-        }
-      });
+    );
     _updatePalette(widget.coverPath);
   }
 
@@ -73,14 +81,15 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   }
 
   Future<void> _updatePalette(String? coverPath) async {
+    final gen = ++_paletteGen;
     final next = await PaletteService.extractPalette(coverPath);
-    if (!mounted) return;
+    if (!mounted || gen != _paletteGen) return;
     final nextMesh = PaletteService.meshColorsFrom(next);
+    final current = _displayedMeshColors();
     setState(() {
-      _oldMesh = _currMesh;
+      _fromMesh = current;
       _currPalette = next;
       _currMesh = nextMesh;
-      _layerVersion++;
     });
     _fadeController.forward(from: 0.0);
   }
@@ -115,7 +124,11 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   void didUpdateWidget(covariant NowPlayingBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.coverPath != oldWidget.coverPath) {
-      _updatePalette(widget.coverPath);
+      _paletteDebounce?.cancel();
+      final nextCover = widget.coverPath;
+      _paletteDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) _updatePalette(nextCover);
+      });
     }
     if (widget.mode != oldWidget.mode) {
       _syncController();
@@ -136,6 +149,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
 
   @override
   void dispose() {
+    _paletteDebounce?.cancel();
     windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
     _fadeController.dispose();
@@ -171,29 +185,16 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     }
 
     return RepaintBoundary(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_oldMesh != null)
-            AnimatedMeshGradient(
-              key: ValueKey('old_${_layerVersion - 1}'),
-              colors: _oldMesh!,
-              options: AnimatedMeshGradientOptions(),
-              seed: 1.0,
-            ),
-          FadeTransition(
-            opacity: CurvedAnimation(
-              parent: _fadeController,
-              curve: Curves.easeInOut,
-            ),
-            child: AnimatedMeshGradient(
-              key: ValueKey('curr_$_layerVersion'),
-              colors: _currMesh,
-              options: AnimatedMeshGradientOptions(),
-              controller: _meshController,
-            ),
-          ),
-        ],
+      child: AnimatedBuilder(
+        animation: _fadeController,
+        builder: (context, _) {
+          return AnimatedMeshGradient(
+            key: const ValueKey('fluid_mesh'),
+            colors: _displayedMeshColors(),
+            options: AnimatedMeshGradientOptions(),
+            controller: _meshController,
+          );
+        },
       ),
     );
   }
