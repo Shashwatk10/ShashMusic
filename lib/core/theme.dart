@@ -3,17 +3,17 @@
 
 import 'package:flutter/material.dart';
 
-/// Centralised Material 3 theme builder for Shash Music.
+/// Centralised Adaptive theme builder for Shash Music.
 class ShashMusicTheme {
   ShashMusicTheme._();
 
-  /// Default accent colour – a soft periwinkle.
-  static const Color defaultAccent = Color(0xFFC2C1FF);
+  /// Default accent colour – a soft sage green.
+  static const Color defaultAccent = Color(0xFF7FBF8A);
 
   /// Default dark background.
   static const Color darkBackground = Color(0xFF141318);
 
-  /// Builds a [ThemeData] using Material 3 seed‑based colour scheme.
+  /// Builds a [ThemeData] using Adaptive seed-based colour scheme.
   static ThemeData build({
     Color accentColor = defaultAccent,
     Brightness brightness = Brightness.dark,

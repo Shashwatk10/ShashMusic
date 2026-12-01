@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -67,11 +69,10 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 value: audio.speed,
                 min: 0.5,
                 max: 2.0,
-                display: audio.speed.toStringAsFixed(2),
+                decimals: 2,
                 onChanged: (v) async {
                   settings.audioSpeed = v;
                   await audio.setSpeed(v);
-                  if (mounted) setState(() {});
                 },
               ),
               _SliderRow(
@@ -80,11 +81,10 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 value: audio.pitch,
                 min: 0.5,
                 max: 2.0,
-                display: audio.pitch.toStringAsFixed(2),
+                decimals: 2,
                 onChanged: (v) async {
                   settings.audioPitch = v;
                   await audio.setPitch(v);
-                  if (mounted) setState(() {});
                 },
               ),
               _SliderRow(
@@ -93,11 +93,11 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 value: audio.volumeBoost,
                 min: 100,
                 max: 200,
-                display: audio.volumeBoost.round().toString(),
+                decimals: 0,
+                suffix: '%',
                 onChanged: (v) async {
                   settings.volumeBoost = v;
                   await audio.setVolumeBoost(v);
-                  if (mounted) setState(() {});
                 },
               ),
               const Divider(),
@@ -154,7 +154,8 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 value: settings.preAmpGain,
                 min: -15,
                 max: 15,
-                display: '${settings.preAmpGain.toStringAsFixed(1)} dB',
+                decimals: 1,
+                suffix: ' dB',
                 onChanged: (v) async {
                   settings.preAmpGain = v;
                   await audio.setReplayGain(settings.replayGainMode, v);
@@ -225,14 +226,15 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
   }
 }
 
-class _SliderRow extends StatelessWidget {
+class _SliderRow extends StatefulWidget {
   const _SliderRow({
     required this.icon,
     required this.label,
     required this.value,
     required this.min,
     required this.max,
-    required this.display,
+    required this.decimals,
+    this.suffix = '',
     required this.onChanged,
   });
 
@@ -241,29 +243,127 @@ class _SliderRow extends StatelessWidget {
   final double value;
   final double min;
   final double max;
-  final String display;
+  final int decimals;
+  final String suffix;
   final ValueChanged<double> onChanged;
+
+  @override
+  State<_SliderRow> createState() => _SliderRowState();
+}
+
+class _SliderRowState extends State<_SliderRow> {
+  late double _draft;
+  late final TextEditingController _ctrl;
+  final FocusNode _focus = FocusNode();
+  Timer? _throttle;
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = widget.value.clamp(widget.min, widget.max);
+    _ctrl = TextEditingController(text: _format(_draft));
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commitText();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SliderRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_dragging && !_focus.hasFocus && widget.value != oldWidget.value) {
+      _draft = widget.value.clamp(widget.min, widget.max);
+      _ctrl.text = _format(_draft);
+    }
+  }
+
+  @override
+  void dispose() {
+    _throttle?.cancel();
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _format(double v) => v.toStringAsFixed(widget.decimals);
+
+  void _emitThrottled(double v) {
+    if (_throttle?.isActive ?? false) return;
+    _throttle = Timer(const Duration(milliseconds: 40), () {
+      if (mounted) widget.onChanged(_draft);
+    });
+  }
+
+  void _commitText() {
+    final parsed = double.tryParse(_ctrl.text.trim());
+    if (parsed == null) {
+      _ctrl.text = _format(_draft);
+      return;
+    }
+    final clamped = parsed.clamp(widget.min, widget.max).toDouble();
+    setState(() {
+      _draft = clamped;
+      _ctrl.text = _format(clamped);
+    });
+    widget.onChanged(clamped);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        Text(widget.label, style: Theme.of(context).textTheme.bodySmall),
         Row(
           children: [
-            Icon(icon, size: 18),
+            Icon(widget.icon, size: 18),
             Expanded(
-              child: Slider(
-                value: value.clamp(min, max),
-                min: min,
-                max: max,
-                onChanged: onChanged,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 8),
+                  overlayShape:
+                      const RoundSliderOverlayShape(overlayRadius: 18),
+                ),
+                child: Slider(
+                  value: _draft.clamp(widget.min, widget.max),
+                  min: widget.min,
+                  max: widget.max,
+                  onChangeStart: (_) => _dragging = true,
+                  onChanged: (v) {
+                    setState(() {
+                      _draft = v;
+                      _ctrl.text = _format(v);
+                    });
+                    _emitThrottled(v);
+                  },
+                  onChangeEnd: (v) {
+                    _dragging = false;
+                    _throttle?.cancel();
+                    widget.onChanged(v);
+                  },
+                ),
               ),
             ),
             SizedBox(
-              width: 56,
-              child: Text(display, textAlign: TextAlign.right),
+              width: 68,
+              child: TextField(
+                controller: _ctrl,
+                focusNode: _focus,
+                textAlign: TextAlign.right,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true, signed: true),
+                style: Theme.of(context).textTheme.bodySmall,
+                decoration: InputDecoration(
+                  isDense: true,
+                  suffixText: widget.suffix.isEmpty ? null : widget.suffix,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => _commitText(),
+              ),
             ),
           ],
         ),

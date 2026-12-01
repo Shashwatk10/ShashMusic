@@ -31,12 +31,12 @@
 - [x] Tracks grid view (`31`): toggle icon, wide cards, 4 cols @1440, sorting/clicks/checkbox/menu, view remembered — *fixed and verified* (`LibraryToolbar` toggle icon left of `Sort by`, `_TrackGridCard` 4 cols @1440, `settings.tracksGridView` persisted)
 
 ### 6. Look and Layout
-- [ ] Scrolled header shade on all 5 library tabs (independent scroll state) — *not fixed*
-- [ ] Default accent green (`#7FBF8A` seed, don't override user choice), rename "Material 3" -> "Adaptive" — *not fixed*
-- [ ] Top bar breathing room & wider/taller search box (~400x48) — *not fixed*
-- [ ] Bottom bar centered on window at every size — *not fixed*
-- [ ] Audio panel smooth sliders, larger hit area, throttled updates, synced number boxes — *not fixed*
-- [ ] Lyrics settings (`21`, `22`): on/off, size range, alignment, font picker with preview, text/border color — *not fixed*
+- [x] Scrolled header shade on all 5 library tabs (independent scroll state) — *fixed and verified* (`_tabScrolled` per-tab array via `NotificationListener<ScrollNotification>` in `AppShell` + animated `TitleBar` surface shade)
+- [x] Default accent green (`#7FBF8A` seed, don't override user choice), rename "Material 3" -> "Adaptive" — *fixed and verified* (`ShashMusicTheme.defaultAccent = 0xFF7FBF8A`, `SettingsService` preserves saved custom accent)
+- [x] Top bar breathing room & wider/taller search box (~400x48) — *fixed and verified* (56px `TitleBar`, responsive 400x44 search box shrinking cleanly on narrow windows)
+- [x] Bottom bar centered on window at every size — *fixed and verified* (`BottomPlayBar` uses `LayoutBuilder` + `Stack` with symmetrical side widths)
+- [x] Audio panel smooth sliders, larger hit area, throttled updates, synced number boxes — *fixed and verified* (`AudioControlPanel` `_SliderRow` with local drag draft, 40ms throttle, 18px overlay hit area, and synced editable number box)
+- [x] Lyrics settings (`21`, `22`): on/off, size range, alignment, font picker with preview, text/border color — *fixed and verified* (`SettingsScreen` Lyrics section + `_FontPickerDialog` + wired into `LyricsView`)
 
 ### 7. Motion and Now Playing
 - [ ] Fluid background more visible, viscous, higher contrast, readable text — *not fixed*

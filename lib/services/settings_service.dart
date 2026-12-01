@@ -33,7 +33,7 @@ class SettingsService extends ChangeNotifier {
   static const _kFirstLaunch = 'firstLaunch';
 
   // ── Accent colour ────────────────────────────────────────────────────
-  static const int _defaultAccentHex = 0xFFC2C1FF;
+  static const int _defaultAccentHex = 0xFF7FBF8A;
 
   Color get accentColor =>
       Color(_prefs.getInt(_kAccentColor) ?? _defaultAccentHex);

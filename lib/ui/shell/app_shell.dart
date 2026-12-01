@@ -38,6 +38,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WindowListener {
   int _currentTabIndex = 0;
   String _searchQuery = '';
+  final List<bool> _tabScrolled = List<bool>.filled(5, false);
 
   @override
   void initState() {
@@ -152,6 +153,24 @@ class _AppShellState extends State<AppShell> with WindowListener {
     await windowManager.destroy();
   }
 
+  Widget _wrapScrollTab(int index, Widget child) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical &&
+            (n is ScrollUpdateNotification ||
+                n is ScrollEndNotification ||
+                n is OverscrollNotification)) {
+          final scrolled = n.metrics.pixels > 4.0;
+          if (scrolled != _tabScrolled[index]) {
+            setState(() => _tabScrolled[index] = scrolled);
+          }
+        }
+        return false;
+      },
+      child: RepaintBoundary(child: child),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -160,6 +179,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
           TitleBar(
             currentTabIndex: _currentTabIndex,
             tabs: kLibraryTabs,
+            isScrolled: _tabScrolled[_currentTabIndex],
             onTabChanged: (index) {
               setState(() => _currentTabIndex = index);
             },
@@ -171,11 +191,11 @@ class _AppShellState extends State<AppShell> with WindowListener {
             child: IndexedStack(
               index: _currentTabIndex,
               children: [
-                RepaintBoundary(child: AlbumsView(searchQuery: _searchQuery)),
-                RepaintBoundary(child: TracksView(searchQuery: _searchQuery)),
-                RepaintBoundary(child: ArtistsView(searchQuery: _searchQuery)),
-                const RepaintBoundary(child: FoldersView()),
-                const RepaintBoundary(child: PlaylistsView()),
+                _wrapScrollTab(0, AlbumsView(searchQuery: _searchQuery)),
+                _wrapScrollTab(1, TracksView(searchQuery: _searchQuery)),
+                _wrapScrollTab(2, ArtistsView(searchQuery: _searchQuery)),
+                _wrapScrollTab(3, const FoldersView()),
+                _wrapScrollTab(4, const PlaylistsView()),
               ],
             ),
           ),

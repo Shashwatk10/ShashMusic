@@ -18,12 +18,14 @@ class TitleBar extends StatefulWidget {
     required this.tabs,
     required this.onTabChanged,
     this.onSearchChanged,
+    this.isScrolled = false,
   });
 
   final int currentTabIndex;
   final List<String> tabs;
   final ValueChanged<int> onTabChanged;
   final ValueChanged<String>? onSearchChanged;
+  final bool isScrolled;
 
   @override
   State<TitleBar> createState() => _TitleBarState();
@@ -75,9 +77,24 @@ class _TitleBarState extends State<TitleBar> {
       behavior: HitTestBehavior.translucent,
       onPanStart: (_) => windowManager.startDragging(),
       onDoubleTap: _onMaximizeRestore,
-      child: Container(
-        height: 40,
-        color: colorScheme.surface,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 56,
+        decoration: BoxDecoration(
+          color: widget.isScrolled
+              ? Color.alphaBlend(
+                  colorScheme.primary.withValues(alpha: 0.06),
+                  colorScheme.surfaceContainerHigh,
+                )
+              : colorScheme.surface,
+          border: widget.isScrolled
+              ? Border(
+                  bottom: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.28),
+                  ),
+                )
+              : null,
+        ),
         child: Row(
           children: [
             // App icon.
@@ -119,33 +136,53 @@ class _TitleBarState extends State<TitleBar> {
               ),
             ),
 
-            // Search box.
-            SizedBox(
-              width: 180,
-              height: 28,
-              child: TextField(
-                onChanged: widget.onSearchChanged,
-                style: theme.textTheme.bodySmall,
-                decoration: InputDecoration(
-                  hintText: 'Search…',
-                  hintStyle: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurface.withValues(alpha: 0.5),
+            // Search box (~400x44 on wide windows, shrinks gracefully when narrow).
+            LayoutBuilder(
+              builder: (context, _) {
+                final winW = MediaQuery.sizeOf(context).width;
+                final searchW = winW >= 1200
+                    ? 400.0
+                    : winW >= 960
+                        ? 280.0
+                        : (winW * 0.18).clamp(100.0, 200.0);
+                return SizedBox(
+                  width: searchW,
+                  height: 44,
+                  child: TextField(
+                    onChanged: widget.onSearchChanged,
+                    style: theme.textTheme.bodyMedium,
+                    decoration: InputDecoration(
+                      hintText: 'Search your music…',
+                      hintStyle: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurface.withValues(alpha: 0.5),
+                      ),
+                      prefixIcon: Icon(Icons.search,
+                          size: 18,
+                          color: colorScheme.onSurface.withValues(alpha: 0.5)),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 36),
+                      filled: true,
+                      fillColor:
+                          colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                            color: colorScheme.outline.withValues(alpha: 0.25)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: colorScheme.primary),
+                      ),
+                      isDense: true,
+                    ),
                   ),
-                  prefixIcon: Icon(Icons.search, size: 16, color: colorScheme.onSurface.withValues(alpha: 0.5)),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  border: const UnderlineInputBorder(),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: colorScheme.outline.withValues(alpha: 0.3)),
-                  ),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: colorScheme.primary),
-                  ),
-                  isDense: true,
-                ),
-              ),
+                );
+              },
             ),
             const SizedBox(width: 8),
 
