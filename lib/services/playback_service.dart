@@ -42,6 +42,7 @@ class PlaybackService extends ChangeNotifier {
     _positionSub = _audio.positionStream.listen((pos) {
       if (_disposed) return;
       _position = pos;
+      positionNotifier.value = pos;
       final now = DateTime.now();
       if (_settings?.showTaskbarProgress == true &&
           _duration.inMilliseconds > 0 &&
@@ -51,7 +52,6 @@ class PlaybackService extends ChangeNotifier {
             (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
         windowManager.setProgressBar(progress).catchError((_) {});
       }
-      notifyListeners();
     });
     _durationSub = _audio.durationStream.listen((dur) {
       _duration = dur;
@@ -70,6 +70,7 @@ class PlaybackService extends ChangeNotifier {
   late final StreamSubscription<Duration> _durationSub;
 
   Duration _position = Duration.zero;
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   Duration _duration = Duration.zero;
   bool _isPlaying = false;
   double _volume = 1.0;
@@ -268,6 +269,7 @@ class PlaybackService extends ChangeNotifier {
     _playingSub.cancel();
     _positionSub.cancel();
     _durationSub.cancel();
+    positionNotifier.dispose();
     _smtc.dispose();
     _audio.dispose();
     super.dispose();

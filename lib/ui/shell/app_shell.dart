@@ -91,23 +91,6 @@ class _AppShellState extends State<AppShell> with WindowListener {
     await windowManager.destroy();
   }
 
-  Widget _buildBody() {
-    switch (_currentTabIndex) {
-      case 0:
-        return AlbumsView(searchQuery: _searchQuery);
-      case 1:
-        return TracksView(searchQuery: _searchQuery);
-      case 2:
-        return ArtistsView(searchQuery: _searchQuery);
-      case 3:
-        return const FoldersView();
-      case 4:
-        return const PlaylistsView();
-      default:
-        return AlbumsView(searchQuery: _searchQuery);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -124,9 +107,15 @@ class _AppShellState extends State<AppShell> with WindowListener {
             },
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: _buildBody(),
+            child: IndexedStack(
+              index: _currentTabIndex,
+              children: [
+                RepaintBoundary(child: AlbumsView(searchQuery: _searchQuery)),
+                RepaintBoundary(child: TracksView(searchQuery: _searchQuery)),
+                RepaintBoundary(child: ArtistsView(searchQuery: _searchQuery)),
+                const RepaintBoundary(child: FoldersView()),
+                const RepaintBoundary(child: PlaylistsView()),
+              ],
             ),
           ),
           const SizedBox(

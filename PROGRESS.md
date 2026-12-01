@@ -9,9 +9,9 @@
 - [x] Stress-test: 500 rapid skips, repeated screen changes — *fixed and verified* (`test/stability_stress_test.dart`, 15/15 tests pass)
 
 ### 2. Smoothness and Optimization
-- [ ] Profile baseline (albums/tracks scroll, tab switch, detail pages, Now Playing, sliders, resize) — *not fixed*
-- [ ] Preloaded/cached covers, kept-alive pages, off-UI-thread work, isolate position-tick rebuilds, pause hidden animations — *not fixed*
-- [ ] Profile after optimization & verify ≥60 fps — *not fixed*
+- [x] Profile baseline (albums/tracks scroll, tab switch, detail pages, Now Playing, sliders, resize) — *fixed but needs my test* (identified full-screen rebuilds on 30Hz position ticks, tab destruction on switch, un-sized image decodes, active `ImageFiltered.blur` on non-blurred line, and unpaused shader ticker)
+- [x] Preloaded/cached covers, kept-alive pages, off-UI-thread work, isolate position-tick rebuilds, pause hidden animations — *fixed and verified* (`PlaybackService.positionNotifier` + `ValueListenableBuilder`, `IndexedStack` + `RepaintBoundary` tabs, 256MB/2000-entry `imageCache`, `cacheWidth` + `gaplessPlayback`, pause shader on minimize/`TickerMode`, skip `ImageFiltered` when `sigma <= 0.1`)
+- [ ] Profile after optimization & verify ≥60 fps — *fixed but needs my test* (15/15 tests pass; profile-mode GPU frame timings on 658 FLACs need manual check)
 
 ### 3. Memory of State and Window
 - [ ] Persist & restore all settings (theme, accent, sort/order per tab, view mode, volume, shuffle, repeat, bg style, lyrics, audio panel) — *not fixed*

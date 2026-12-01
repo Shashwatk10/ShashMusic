@@ -224,14 +224,19 @@ class _ActiveBar extends StatelessWidget {
                   ),
                 ],
               ),
-              // Seek bar.
+              // Seek bar — only this widget rebuilds on position ticks.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: WaveSeekBar(
-                  position: playback.position,
-                  duration: playback.duration,
-                  isPlaying: playback.isPlaying,
-                  onSeek: playback.seekTo,
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<Duration>(
+                    valueListenable: playback.positionNotifier,
+                    builder: (_, pos, _) => WaveSeekBar(
+                      position: pos,
+                      duration: playback.duration,
+                      isPlaying: playback.isPlaying,
+                      onSeek: playback.seekTo,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -312,7 +317,9 @@ class _CoverImage extends StatelessWidget {
         width: 96,
         height: 96,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _placeholder(colorScheme),
+        cacheWidth: 192,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => _placeholder(colorScheme),
       );
     } else {
       image = _placeholder(colorScheme);

@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/services/palette_service.dart';
@@ -33,7 +34,7 @@ class NowPlayingBackground extends StatefulWidget {
 }
 
 class _NowPlayingBackgroundState extends State<NowPlayingBackground>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
   ui.FragmentShader? _shader;
   late final Ticker _ticker;
   late final AnimationController _mixController;
@@ -41,6 +42,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   double _timeSeconds = 0;
   Duration _lastElapsed = Duration.zero;
   bool _appActive = true;
+  bool _minimized = false;
 
   List<Color> _prevPalette = PaletteService.defaultPalette;
   List<Color> _currPalette = PaletteService.defaultPalette;
@@ -49,6 +51,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    windowManager.addListener(this);
     _mixController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
@@ -84,7 +87,10 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   }
 
   void _onTick(Duration elapsed) {
-    if (!_appActive || widget.mode != NowPlayingBgMode.fluid) {
+    if (!_appActive ||
+        _minimized ||
+        widget.mode != NowPlayingBgMode.fluid ||
+        !TickerMode.valuesOf(context).enabled) {
       _lastElapsed = elapsed;
       return;
     }
@@ -116,7 +122,18 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   }
 
   @override
+  void onWindowMinimize() {
+    _minimized = true;
+  }
+
+  @override
+  void onWindowRestore() {
+    _minimized = false;
+  }
+
+  @override
   void dispose() {
+    windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _mixController.dispose();
@@ -157,20 +174,22 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       );
     }
 
-    return AnimatedBuilder(
-      animation: _mixController,
-      builder: (context, _) {
-        return CustomPaint(
-          painter: _FluidShaderPainter(
-            shader: _shader!,
-            time: _timeSeconds,
-            mix: Curves.easeInOut.transform(_mixController.value),
-            curr: _currPalette,
-            prev: _prevPalette,
-          ),
-          size: Size.infinite,
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _mixController,
+        builder: (context, _) {
+          return CustomPaint(
+            painter: _FluidShaderPainter(
+              shader: _shader!,
+              time: _timeSeconds,
+              mix: Curves.easeInOut.transform(_mixController.value),
+              curr: _currPalette,
+              prev: _prevPalette,
+            ),
+            size: Size.infinite,
+          );
+        },
+      ),
     );
   }
 }

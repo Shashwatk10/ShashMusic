@@ -168,13 +168,15 @@ class _LyricsViewState extends State<LyricsView> {
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                   height: 1.25,
                 ),
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: blurSigma,
-                    sigmaY: blurSigma,
-                  ),
-                  child: _buildLineContent(line, isActive, effectivePos),
-                ),
+                child: blurSigma <= 0.1
+                    ? _buildLineContent(line, isActive, effectivePos)
+                    : ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: blurSigma,
+                          sigmaY: blurSigma,
+                        ),
+                        child: _buildLineContent(line, isActive, effectivePos),
+                      ),
               ),
             ),
           );

@@ -172,17 +172,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Bounded lyrics area
+                            // Bounded lyrics area — isolated from full-screen rebuilds
                             Expanded(
                               child: showLyrics
-                                  ? LyricsView(
-                                      lyrics: _lyrics,
-                                      position: playback.position,
-                                      offset: Duration(
-                                        milliseconds:
-                                            (offsetSeconds * 1000).round(),
+                                  ? RepaintBoundary(
+                                      child: ValueListenableBuilder<Duration>(
+                                        valueListenable:
+                                            playback.positionNotifier,
+                                        builder: (_, pos, _) => LyricsView(
+                                          lyrics: _lyrics,
+                                          position: pos,
+                                          offset: Duration(
+                                            milliseconds:
+                                                (offsetSeconds * 1000).round(),
+                                          ),
+                                          onSeek: playback.seekTo,
+                                        ),
                                       ),
-                                      onSeek: playback.seekTo,
                                     )
                                   : const SizedBox.shrink(),
                             ),
@@ -220,17 +226,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             const SizedBox(height: 20),
 
                             // Shared WaveSeekBar
-                            WaveSeekBar(
-                              position: playback.position,
-                              duration: playback.duration,
-                              isPlaying: playback.isPlaying,
-                              onSeek: playback.seekTo,
-                              activeColor: Colors.white,
-                              inactiveColor: Colors.white.withValues(alpha: 0.28),
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                            RepaintBoundary(
+                              child: ValueListenableBuilder<Duration>(
+                                valueListenable: playback.positionNotifier,
+                                builder: (_, pos, _) => WaveSeekBar(
+                                  position: pos,
+                                  duration: playback.duration,
+                                  isPlaying: playback.isPlaying,
+                                  onSeek: playback.seekTo,
+                                  activeColor: Colors.white,
+                                  inactiveColor:
+                                      Colors.white.withValues(alpha: 0.28),
+                                  textStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -422,6 +436,8 @@ class _TrackHeader extends StatelessWidget {
                   ? Image.file(
                       File(track.coverPath!),
                       fit: BoxFit.cover,
+                      cacheWidth: 500,
+                      gaplessPlayback: true,
                       errorBuilder: (_, _, _) => _coverPlaceholder(),
                     )
                   : _coverPlaceholder(),
