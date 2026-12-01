@@ -52,34 +52,12 @@ class _FoldersViewState extends State<FoldersView>
     final rootsCopy = List<String>.from(roots);
     final exts = AppConstants.supportedAudioExtensions.map((e) => '.$e').toSet();
 
-    Isolate.run(() {
-      final folders = <String>[];
-      final files = <String>[];
-      if (targetPath == null) {
-        for (final r in rootsCopy) {
-          if (Directory(r).existsSync()) folders.add(r);
-        }
-      } else {
-        final dir = Directory(targetPath);
-        if (dir.existsSync()) {
-          try {
-            for (final entity in dir.listSync()) {
-              final name = p.basename(entity.path);
-              if (!showHidden && name.startsWith('.')) continue;
-              if (entity is Directory) {
-                folders.add(entity.path);
-              } else if (entity is File &&
-                  exts.contains(p.extension(entity.path).toLowerCase())) {
-                files.add(entity.path);
-              }
-            }
-          } catch (_) {}
-          folders.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-          files.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-        }
-      }
-      return (folders: folders, files: files);
-    }).then((res) {
+    Isolate.run(() => _listDirectoryInIsolate(
+          targetPath,
+          showHidden,
+          rootsCopy,
+          exts,
+        )).then((res) {
       if (!mounted ||
           _loadedPath != targetPath ||
           _loadedShowHidden != showHidden) {
@@ -282,3 +260,44 @@ class _FoldersViewState extends State<FoldersView>
     }
   }
 }
+
+/// Lists directory contents off the UI isolate without capturing any [State].
+({List<String> folders, List<String> files}) _listDirectoryInIsolate(
+  String? targetPath,
+  bool showHidden,
+  List<String> rootsCopy,
+  Set<String> exts,
+) {
+  final folders = <String>[];
+  final files = <String>[];
+  if (targetPath == null) {
+    for (final r in rootsCopy) {
+      if (Directory(r).existsSync()) {
+        folders.add(r);
+      }
+    }
+    return (folders: folders, files: files);
+  }
+  final dir = Directory(targetPath);
+  if (!dir.existsSync()) {
+    return (folders: folders, files: files);
+  }
+  try {
+    for (final entity in dir.listSync(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (!showHidden && name.startsWith('.')) continue;
+      if (entity is Directory) {
+        folders.add(entity.path);
+      } else if (entity is File) {
+        final ext = p.extension(entity.path).toLowerCase();
+        if (exts.contains(ext)) {
+          files.add(entity.path);
+        }
+      }
+    }
+    folders.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    files.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  } catch (_) {}
+  return (folders: folders, files: files);
+}
+

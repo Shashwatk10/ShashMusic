@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,15 @@ void main(List<String> args) async {
     AppLogger.log('Unhandled platform error', error, stack);
     return true;
   };
+  final isolateErrorPort = RawReceivePort((dynamic pair) {
+    if (pair is List && pair.length >= 2) {
+      AppLogger.log('Isolate error: ${pair[0]}', null,
+          StackTrace.fromString('${pair[1]}'));
+    } else {
+      AppLogger.log('Isolate error: $pair');
+    }
+  });
+  Isolate.current.addErrorListener(isolateErrorPort.sendPort);
 
   MediaKit.ensureInitialized();
   await windowManager.ensureInitialized();
