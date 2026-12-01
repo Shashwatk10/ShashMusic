@@ -9,7 +9,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/services/palette_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 
@@ -159,19 +158,8 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     }
 
     if (widget.mode == NowPlayingBgMode.gradient || _shader == null) {
-      final top = Color.lerp(_currPalette[1], Colors.black, 0.45)!;
-      final bottom = Color.lerp(_currPalette[0], Colors.black, 0.25)!;
-      return AnimatedContainer(
-        duration: AppMotion.duration(context, baseMs: 800),
-        curve: AppMotion.standard,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [bottom, top, _currPalette[2].withValues(alpha: 0.65)],
-          ),
-        ),
-      );
+      final solid = Color.lerp(_currPalette[0], Colors.black, 0.42)!;
+      return ColoredBox(color: solid);
     }
 
     return RepaintBoundary(

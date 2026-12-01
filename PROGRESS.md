@@ -39,10 +39,10 @@
 - [x] Lyrics settings (`21`, `22`): on/off, size range, alignment, font picker with preview, text/border color — *fixed and verified* (`SettingsScreen` Lyrics section + `_FontPickerDialog` + wired into `LyricsView`)
 
 ### 7. Motion and Now Playing
-- [ ] Fluid background more visible, viscous, higher contrast, readable text — *not fixed*
-- [ ] Second background style: single static solid color (no gradient, no animation) — *not fixed*
-- [ ] Container transform expanding tapped card/avatar into Album/Artist/Genre page & shrinking back — *not fixed*
-- [ ] Clickable artist names in Now Playing -> Artist page -> Back to Now Playing without interrupting playback — *not fixed*
+- [x] Fluid background more visible, viscous, higher contrast, readable text — *fixed and verified* (`shaders/fluid_bg.frag` deeper domain warp, viscous organic lobes, higher palette contrast with 0.44 luminance clamp & vignette)
+- [x] Second background style: single static solid color (no gradient, no animation) — *fixed and verified* (`NowPlayingBackground` renders static `ColoredBox` matching darkened cover dominant color)
+- [x] Container transform expanding tapped card/avatar into Album/Artist/Genre page & shrinking back — *fixed and verified* (`AppMotion.containerTransformRoute` used from `AlbumsView` and `ArtistsView`)
+- [x] Clickable artist names in Now Playing -> Artist page -> Back to Now Playing without interrupting playback — *fixed and verified* (`NowPlayingScreen` `_TrackHeader` uses `ArtistLinks`)
 
 ### 8. About and Legal
 - [ ] Verify Terms of Use, Privacy Policy, Third-party licenses open in release build — *not fixed*

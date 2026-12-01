@@ -17,6 +17,7 @@ import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/now_playing/lyrics_panel.dart';
 import 'package:shash_music/ui/now_playing/lyrics_view.dart';
 import 'package:shash_music/ui/now_playing/now_playing_background.dart';
@@ -402,12 +403,6 @@ class _TrackHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metaParts = <String>[
-      track.artist,
-      if (track.album != null && track.album!.isNotEmpty) track.album!,
-      if (track.year != null && track.year! > 0) '${track.year}',
-    ];
-
     final formatParts = <String>[
       if (track.codec != null && track.codec!.isNotEmpty)
         track.codec!.toUpperCase(),
@@ -474,14 +469,33 @@ class _TrackHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  metaParts.join(' • '),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ArtistLinks(
+                      artists: track.artist,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (track.album != null && track.album!.isNotEmpty)
+                      Text(
+                        ' • ${track.album!}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 15,
+                        ),
+                      ),
+                    if (track.year != null && track.year! > 0)
+                      Text(
+                        ' • ${track.year}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 15,
+                        ),
+                      ),
+                  ],
                 ),
                 if (formatParts.isNotEmpty) ...[
                   const SizedBox(height: 4),

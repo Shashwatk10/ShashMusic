@@ -59,17 +59,17 @@ void main() {
   float aspect = uSize.x / max(uSize.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-  // Tunable slow organic motion (no periodic loop/pulsing)
-  float t = uTime * 0.065;
+  // Tunable slow viscous organic motion
+  float t = uTime * 0.085;
 
-  // Domain-warped coordinates
+  // Deeper domain-warped coordinates for viscous fluid ribbons
   vec2 q = vec2(
-    fbm(p * 1.35 + vec2(t * 0.7, -t * 0.4)),
-    fbm(p * 1.35 + vec2(-t * 0.5, t * 0.6) + vec2(5.2, 1.3))
+    fbm(p * 1.45 + vec2(t * 0.75, -t * 0.45)),
+    fbm(p * 1.45 + vec2(-t * 0.55, t * 0.65) + vec2(5.2, 1.3))
   );
   vec2 r = vec2(
-    fbm(p * 1.1 + 1.4 * q + vec2(1.7, 9.2) + t * 0.3),
-    fbm(p * 1.1 + 1.4 * q + vec2(8.3, 2.8) - t * 0.25)
+    fbm(p * 1.25 + 2.2 * q + vec2(1.7, 9.2) + t * 0.35),
+    fbm(p * 1.25 + 2.2 * q + vec2(8.3, 2.8) - t * 0.30)
   );
 
   // Blend previous and current palettes smoothly
@@ -79,25 +79,26 @@ void main() {
   vec3 c3 = mix(uP3, uC3, uMix);
   vec3 c4 = mix(uP4, uC4, uMix);
 
-  // Layer 5 large soft color fields
-  float w1 = smoothstep(0.15, 0.85, fbm(p * 0.9 + r));
-  float w2 = smoothstep(0.20, 0.85, q.x);
-  float w3 = smoothstep(0.20, 0.85, q.y);
-  float w4 = smoothstep(0.25, 0.90, length(r - vec2(0.5)) * 1.2);
+  // Boost contrast between deep base and vibrant organic lobes
+  vec3 base = c0 * 0.58;
+  float w1 = smoothstep(0.32, 0.70, fbm(p * 1.05 + r));
+  float w2 = smoothstep(0.34, 0.72, q.x);
+  float w3 = smoothstep(0.34, 0.72, q.y);
+  float w4 = smoothstep(0.36, 0.78, length(r - vec2(0.5)) * 1.35);
 
-  vec3 col = mix(c0, c1, w1);
-  col = mix(col, c2, w2 * 0.75);
-  col = mix(col, c3, w3 * 0.65);
-  col = mix(col, c4, w4 * 0.55);
+  vec3 col = mix(base, c1, w1 * 0.92);
+  col = mix(col, c2, w2 * 0.85);
+  col = mix(col, c3, w3 * 0.78);
+  col = mix(col, c4, w4 * 0.65);
 
   // Subtle dark vignette so white text & controls remain crisp and readable
-  float vig = smoothstep(1.35, 0.25, length(p));
-  col *= mix(0.62, 1.0, vig);
+  float vig = smoothstep(1.38, 0.22, length(p));
+  col *= mix(0.54, 1.0, vig);
 
   // Clamp peak luminance so bright/white covers never wash out white UI text
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  if (lum > 0.48) {
-    col *= 0.48 / lum;
+  if (lum > 0.44) {
+    col *= 0.44 / lum;
   }
 
   // Interleaved gradient noise dithering to eliminate 8-bit banding

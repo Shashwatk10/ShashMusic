@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/artist.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
@@ -146,17 +147,20 @@ class _ArtistsViewState extends State<ArtistsView> {
                           itemCount: visible.length,
                           itemBuilder: (ctx, i) {
                             final artist = visible[i];
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ArtistGenrePage.artist(
-                                    artistName: artist.name,
-                                    artistId: artist.id,
-                                    imagePath: artist.imagePath,
+                            return Builder(
+                              builder: (cardCtx) => InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => Navigator.of(context).push(
+                                  AppMotion.containerTransformRoute<void>(
+                                    context,
+                                    sourceRect: AppMotion.globalBoundsOf(cardCtx),
+                                    builder: (_) => ArtistGenrePage.artist(
+                                      artistName: artist.name,
+                                      artistId: artist.id,
+                                      imagePath: artist.imagePath,
+                                    ),
                                   ),
                                 ),
-                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -191,6 +195,7 @@ class _ArtistsViewState extends State<ArtistsView> {
                                   ),
                                 ],
                               ),
+                            ),
                             );
                           },
                         ),

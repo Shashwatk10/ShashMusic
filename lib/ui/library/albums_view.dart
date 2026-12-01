@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/album.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
@@ -200,7 +201,11 @@ class _AlbumCard extends StatelessWidget {
       child: InkWell(
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => AlbumPage(album: album)),
+            AppMotion.containerTransformRoute<void>(
+              context,
+              sourceRect: AppMotion.globalBoundsOf(context),
+              builder: (_) => AlbumPage(album: album),
+            ),
           );
         },
         child: Column(
