@@ -2,7 +2,7 @@
   <img src="assets/branding/logo.png" width="128" alt="Shash Music Logo" />
 </p>
 
-<h1 align="center">Shash Music (v0.2.0 Pre-release)</h1>
+<h1 align="center">Shash Music (v1.0.0)</h1>
 
 <p align="center">
   A local-first, offline-capable Adaptive music player for Windows 10/11 x64.<br/>
@@ -11,23 +11,23 @@
 
 ---
 
-> **Pre-release & SmartScreen Notice:** Shash Music `v0.2.0` is an unsigned pre-release build. Windows may show a SmartScreen prompt (*"Windows protected your PC"*). To launch it, click **More info** → **Run anyway**, or build directly from source below.
+> **SmartScreen Notice:** Unsigned Windows builds may trigger a Windows SmartScreen prompt (*"Windows protected your PC"*). To launch it, click **More info** → **Run anyway**, or build directly from source below.
 
 ## Features
 
-- **Local-First & Offline:** Plays local FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, and WV files via `media_kit` (`libmpv`) with SQLite library indexing (`library.db`). Upgrades from `v0.1.0` preserve your library, playlists, and settings.
-- **Library Views:** Albums grid, Tracks table (fixed header, borders, flush-left covers, hover checkboxes, horizontal scroll, clickable links) & Tracks grid view, Artists, Folders browser, Playlists (*Liked songs*, *History*, M3U/M3U8 import & export), Album/Artist/Genre detail pages with container-transform transitions, and live search.
-- **Now Playing:** Custom GLSL fluid shader background derived from album art colors, static solid color & custom image modes, shared animated `WaveSeekBar`, clickable artist links, and fullscreen mode.
-- **Lyrics & Customization:** Embedded ID3 `SYLT`/`USLT`, Vorbis/FLAC, MP4, and LRC timestamps (including enhanced word sync), plus customizable lyrics visibility, font size range (`12–128`), alignment, searchable system font picker, text color, and border color.
-- **Audio Controls:** Independent speed, pitch, volume boost, dual-player crossfade, ReplayGain, exclusive audio switch, 10-band equalizer, sleep timer, and safe copy-swap tag editor.
+- **Local-First & Offline:** Plays local FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, and WV files via `media_kit` (`libmpv`) with SQLite library indexing (`library.db`). Upgrades from `v0.1.0` / `v0.2.0` preserve your library, playlists, and settings.
+- **Library Views & Unified Search:** Opens on Tracks (table and grid views), plus Albums grid, Artists, Folders browser, Playlists (*Liked songs*, *History*, M3U/M3U8 import & export), Album/Artist/Genre detail pages, `Year` / `A-Z` / `Date Added` sorting, and a debounced unified Search overlay across Albums, Artists, and Tracks.
+- **Now Playing:** Soft low-contrast GLSL fluid shader background derived from album art colors, static solid color & custom image modes, shared animated `WaveSeekBar`, clickable artist links, `+` playlist button, and fullscreen mode.
+- **Lyrics & Customization:** Embedded ID3 `SYLT`/`USLT`, Vorbis/FLAC, MP4, and local `.lrc` sidecar timestamps (including enhanced word sync), plus customizable lyrics visibility, font size range (`12–128`), `Left` / `Middle` / `Right` alignment, searchable system & user font picker (`FontLoader`), text color, and border color.
+- **Audio Controls:** Independent speed and pitch (`PlayerConfiguration(pitch: true)` + `scaletempo` + `lavfi` EQ), volume boost, dual-player crossfade, ReplayGain, exclusive audio switch, 10-band equalizer, sleep timer, and safe copy-swap tag editor (accessible directly from the header).
 - **Windows Integration:** Native C++/WinRT System Media Transport Controls (SMTC), taskbar playback progress, Win32 file/folder picker, Recycle Bin delete, Explorer reveal, and window size/position restore.
 
 ## Download & Install (Windows 10/11 x64)
 
-1. Download `ShashMusic-0.2.0-windows-x64-portable.zip` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/Shashwatk10/ShashMusic/releases) page.
+1. Download `ShashMusic-1.0.0-windows-x64-portable.zip` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/Shashwatk10/ShashMusic/releases) page.
 2. *(Optional)* Verify the checksum in PowerShell:
    ```powershell
-   Get-FileHash .\ShashMusic-0.2.0-windows-x64-portable.zip -Algorithm SHA256
+   Get-FileHash .\ShashMusic-1.0.0-windows-x64-portable.zip -Algorithm SHA256
    ```
 3. Extract the zip archive to any folder (e.g. `C:\Apps\ShashMusic\`).
 4. Run `shash_music.exe`.

@@ -1,6 +1,6 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 8 (Lyrics & Now Playing) complete on branch `v1.0`
+## Status: v1.0.0 Complete on branch `v1.0` (ready for manual verification)
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
@@ -16,7 +16,7 @@
 - [x] **6. Search** — *fixed and verified*: 150ms debounced off-UI-isolate `LibraryService.searchAll` (matching title, artist, album, genre) rendering `SearchResultsView` overlay (Albums cards, Artists circles, bordered Tracks table, empty sections hidden, clear "No results" state), preserving underlying tab & scroll position on clear, Spacebar never pauses playback in search box.
 - [x] **7. Sorting** — *fixed and verified*: `Year`, `A-Z`, `Date Added` (Asc/Desc) for `TracksView` (table & grid) and `AlbumsView` (using track file creation `date_added`), `A-Z` for `ArtistsView`; `SettingsService.getTabSort` maps removed saved options to `Date Added` (or `A-Z` for artists).
 - [x] **8. Lyrics and Now Playing** — *fixed and verified*: renamed alignment labels to `Left`, `Middle`, `Right` (keeping saved values); heavy (`w800`) active lyric + dimmed (`w600`) inactive lines with distance-capped blur (`<= 4` lines, max sigma 2.4); `SystemFontService` scans `Windows\Fonts` and `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, groups by family, previews, and loads `.ttf`/`.otf` via `FontLoader` with safe fallback; added `+` button after repeat in `NowPlayingScreen`.
-- [ ] **9. Finish** — *not started*
+- [x] **9. Finish** — *fixed and verified*: bumped version to `1.0.0+3` in `pubspec.yaml`, `AppConstants.version` (About), and `shash_music.exe` `VersionInfo`; updated `CHANGELOG.md`, `README.md`, and `PROGRESS.md`; `flutter analyze --no-fatal-infos`, `flutter test` (20/20), and `flutter build windows --release` all pass; `git ls-files reference` empty. Manual release-build smoke test checklist pending user verification.
 
 ---
 

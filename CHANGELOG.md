@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.0] - 2026-12-01
+### Added
+- Unified debounced (150 ms) off-UI-isolate Search overlay showing Albums, Artists, and bordered Tracks sections over the active tab without losing scroll position.
+- Slim 30 px title bar (window controls + empty-space drag/double-click only) and 56 px header row opening on TRACKS by default, with `280×40` search bar, Miniplayer frosted-glass notice dialog, Tag Editor button (current track or searchable track picker), and Settings.
+- Dynamic `SystemFontService` (`FontLoader`) discovering both system-wide and per-user (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`) fonts with family grouping, live preview, and safe fallback.
+- `+` (Add to playlist) button in Now Playing controls after Repeat, and "Open audio file" moved to Settings.
+- Shared 120 ms hover/press/pointer-cursor feedback (`AppInteractive` + theme tokens) with distinct playing-track highlight and zero layout shift.
+
+### Fixed & Optimized
+- Replaced `shaders/fluid_bg.frag` with the low-contrast soft fluid shader (`uC0..uC3` + Dart 750 ms `Color.lerp` crossfade + left/bottom darkening + dither) and pre-warmed shader & current/next palettes at startup.
+- Added disk-cached cover thumbnails (`CoverThumbnailService`), scroll-ahead precaching, `CoverImage` fade-in without layout shift, off-UI-isolate SQLite reads (`AppDatabase.readOnly`), off-UI-isolate folder listing, precomputed sorted/filtered lists, and `AutomaticKeepAliveClientMixin` across all 5 tabs (`PERF.md`).
+- Fixed pitch control via `PlayerConfiguration(pitch: true)` on both main and crossfade players with unified `audio-pitch-correction`/`speed`/`scaletempo:scale` + `lavfi` EQ filter chain.
+- Fixed "Clear downloaded lyrics" to delete only `is_online = 1` entries; added `.lrc` sidecar support and off-UI-isolate extraction so embedded/local lyrics survive without rescanning.
+- Set online lyrics (`lrclib.net`) to **off by default** and removed the first-launch prompt.
+- Restricted window drag and double-click maximize/restore strictly to empty title bar space; removed hover checkbox from Tracks covers.
+- Standardized sorting to `Year`, `A-Z`, and `Date Added` (Asc/Desc) for Tracks and Albums, and `A-Z` for Artists; mapped removed saved options to `Date Added`.
+- Renamed lyrics alignment options to `Left`, `Middle`, `Right` (keeping saved values working), made active lyric heavy (`w800`), and capped nearby blur distance (`<= 4` lines).
+- Safe copy-modify-swap tag writing now temporarily releases/reopens the player handle when editing the currently playing file.
+
 ## [0.2.0] - 2026-12-01
 ### Added
 - Native C++/WinRT Windows SMTC integration (`SmtcBridge`) with `AppUserModelID` and artwork/timeline/transport controls.
