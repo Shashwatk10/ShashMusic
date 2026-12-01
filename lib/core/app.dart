@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shash_music/core/theme.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/shell/app_shell.dart';
+import 'package:shash_music/ui/widgets/miniplayer_dialog.dart';
 
 /// Root application widget for Shash Music.
 class ShashMusicApp extends StatelessWidget {
@@ -26,6 +27,10 @@ class ShashMusicApp extends StatelessWidget {
           title: 'Shash Music',
           debugShowCheckedModeBanner: false,
           theme: theme,
+          builder: (context, child) => RepaintBoundary(
+            key: MiniplayerDialog.captureKey,
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: const AppShell(),
         );
       },

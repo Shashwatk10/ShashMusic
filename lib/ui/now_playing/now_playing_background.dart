@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/services/palette_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/widgets/miniplayer_dialog.dart';
 
 enum NowPlayingBgMode { fluid, gradient, image }
 
@@ -64,6 +65,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     windowManager.addListener(this);
+    MiniplayerDialog.isOpen.addListener(_syncController);
     _meshController = AnimatedMeshGradientController();
     _fadeController = AnimationController(
       vsync: this,
@@ -101,6 +103,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     final shouldRun = widget.mode == NowPlayingBgMode.fluid &&
         _appActive &&
         !_minimized &&
+        !MiniplayerDialog.isOpen.value &&
         _tickerEnabled &&
         animationsEnabled;
     if (shouldRun) {
@@ -150,6 +153,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
   @override
   void dispose() {
     _paletteDebounce?.cancel();
+    MiniplayerDialog.isOpen.removeListener(_syncController);
     windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
     _fadeController.dispose();
