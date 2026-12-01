@@ -4,6 +4,7 @@ build/
 dist/
 .dart_tool/
 shash-music-final-prompt.md
+shash-music-v0.2-fix-prompt.md
 
 # Flutter/Dart
 .dart_tool/
