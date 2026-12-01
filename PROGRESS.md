@@ -79,4 +79,11 @@
 - [x] Rapid skipping in Now Playing (`amdxx64.dll` `0xc0000005`) — *fixed and verified* (single persistent `AnimatedMeshGradient`, Dart color interpolation, serialized `AudioService` queue, debounced skip side-effects, 200-skip Now Playing stress test)
 - [x] Albums fast scrollbar drag crash — *fixed and verified* (debounced scroll precache, bounded `ImageCache`, `CoverThumbnailService` concurrency 2 + `try/finally` native resource disposal, 50-drag stress test)
 - [x] Background arrows opening File Explorer — *fixed and verified* (`_cycleBg` never opens picker, Settings image picker + Clear button, `now_playing_bg_test.dart`)
-- [x] Liquid Glass miniplayer card (`shaders/liquid_glass.frag`, `MiniplayerDialog`) — *fixed and built* (single `RepaintBoundary.toImage` snapshot, blurred dimmed backdrop, shader uniforms, spring open, Esc/outside-click/resize close, dispose on close, frosted fallback; needs visual check by hand)
+- [x] Liquid Glass miniplayer card (`shaders/liquid_glass.frag`, `MiniplayerDialog`) — *fixed and verified* (`uScale = 1.0` logical px, lighter glass tint & backdrop, deferred disposal, `miniplayer_dialog_test.dart` at 1.0/1.5/2.0 DPR)
+- [x] Borderless Win32 fullscreen, `40 px` controls margin, `F11`/`F`/`Esc` shortcuts, lyrics resize scroll sync — *fixed and verified* (`fullscreen_lyrics_test.dart`)
+- [x] `PLAYLISTS` tab clipping & `800×560` min window size — *fixed and verified* (`title_bar_tabs_test.dart` at 800–1440 px)
+- [x] Settings About `(i)` button inward (`44 px`) with `44×44` physical raised style — *fixed and verified* (`settings_about_button_test.dart`)
+- [x] Matching `PKEY_AppUserModel_ID` on `HWND` for process/window/SMTC grouping — *fixed and built* (`flutter_window.cpp`)
+- [x] Instant Now Playing open/close transition (zero `Hero`/slide/flash) — *fixed and verified* (`now_playing_transition_test.dart`, 100 cycles)
+- [x] Top-level `Isolate.run` plain-data functions & Harmonoid-style lyrics (cached blur, intro dots, Devanagari `Text.rich`) — *fixed and verified*
+- [x] Flutter `3.47.8` (`Dart 3.13.0`) SDK & CI workflow target — *fixed and verified* (`flutter clean`, `analyze`, `test`, `build windows --release`)

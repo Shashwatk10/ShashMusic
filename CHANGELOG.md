@@ -18,6 +18,14 @@
 - Standardized sorting to `Year`, `A-Z`, and `Date Added` (Asc/Desc) for Tracks and Albums, and `A-Z` for Artists; mapped removed saved options to `Date Added`.
 - Renamed lyrics alignment options to `Left`, `Middle`, `Right` (keeping saved values working), made active lyric heavy (`w800`), and capped nearby blur distance (`<= 4` lines).
 - Safe copy-modify-swap tag writing now temporarily releases/reopens the player handle when editing the currently playing file.
+- Implemented the Liquid Glass miniplayer overlay (`shaders/liquid_glass.frag`) with logical-pixel shader coordinates (`uScale = 1.0`), snapshot backdrop, spring entrance, and automatic pause/cleanup.
+- Fixed borderless Win32 fullscreen (`setBorderlessFullscreen`) to restore prior floating bounds or maximized state, added `F11`/`F` shortcuts, `40 px` bottom margin, and lyrics scroll preservation on resize.
+- Prevented `PLAYLISTS` tab clipping by shrinking/collapsing the search bar first (`800×560` minimum window size).
+- Moved the Settings About `(i)` button inward (`44 px` from right edge) with a `44×44` raised physical style.
+- Matched `PKEY_AppUserModel_ID` on the Win32 `HWND` to the process/SMTC `AppUserModelID`.
+- Made Now Playing open/close transitions instant (`Duration.zero`, no `Hero`/slide/fade) with synchronous cached palette initialization.
+- Matched Harmonoid lyrics styling (pure white `~1.8×` active line, cached blur on inactive lines, shrinking intro dots, and seam-free Devanagari `Text.rich` shaping).
+- Moved all `Isolate.run` calls to top-level plain-data functions and targeted Flutter `3.47.8` (`Dart 3.13.0`) to avoid the Windows 3.50 D3D11/ANGLE race.
 
 ## [0.2.0] - 2026-12-01
 ### Added
