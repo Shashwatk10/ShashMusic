@@ -37,6 +37,9 @@ class _ArtistsViewState extends State<ArtistsView> {
   @override
   void initState() {
     super.initState();
+    final settings = context.read<SettingsService>();
+    _sortBy = settings.getTabSort('artists', 'A to Z');
+    _ascending = settings.getTabAscending('artists');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
@@ -113,8 +116,14 @@ class _ArtistsViewState extends State<ArtistsView> {
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
               onShuffle: () => _playAll(shuffle: true),
-              onSortChanged: (v) => setState(() => _sortBy = v),
-              onOrderChanged: (asc) => setState(() => _ascending = asc),
+              onSortChanged: (v) {
+                context.read<SettingsService>().setTabSort('artists', v);
+                setState(() => _sortBy = v);
+              },
+              onOrderChanged: (asc) {
+                context.read<SettingsService>().setTabAscending('artists', asc);
+                setState(() => _ascending = asc);
+              },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
             Expanded(

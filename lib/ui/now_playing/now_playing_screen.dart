@@ -71,6 +71,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   final Map<String, double> _perTrackOffset = {};
 
   @override
+  void initState() {
+    super.initState();
+    final savedMode = context.read<SettingsService>().nowPlayingBgMode;
+    _bgMode = NowPlayingBgMode.values.firstWhere(
+      (m) => m.name == savedMode,
+      orElse: () => NowPlayingBgMode.fluid,
+    );
+  }
+
+  @override
   void dispose() {
     if (_isFullscreen) {
       windowManager.setFullScreen(false);
@@ -108,6 +118,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (nextMode == NowPlayingBgMode.image && _userBgImage == null) {
       final picked = await PlatformBridge.instance.pickAudioFile();
       if (picked != null && mounted) {
+        context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
         setState(() {
           _userBgImage = picked;
           _bgMode = nextMode;
@@ -115,6 +126,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         return;
       }
     }
+    context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
     setState(() => _bgMode = nextMode);
   }
 

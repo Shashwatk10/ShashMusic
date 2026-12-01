@@ -83,6 +83,49 @@ class _AppShellState extends State<AppShell> with WindowListener {
   }
 
   @override
+  void onWindowMaximize() {
+    final s = context.read<SettingsService>();
+    s.hasWindowState = true;
+    s.windowMaximized = true;
+  }
+
+  @override
+  void onWindowUnmaximize() async {
+    final s = context.read<SettingsService>();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    final b = await windowManager.getBounds();
+    s.windowX = b.left;
+    s.windowY = b.top;
+    s.windowWidth = b.width;
+    s.windowHeight = b.height;
+  }
+
+  @override
+  void onWindowMoved() async {
+    if (await windowManager.isMaximized()) return;
+    if (!mounted) return;
+    final s = context.read<SettingsService>();
+    final b = await windowManager.getBounds();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    s.windowX = b.left;
+    s.windowY = b.top;
+  }
+
+  @override
+  void onWindowResized() async {
+    if (await windowManager.isMaximized()) return;
+    if (!mounted) return;
+    final s = context.read<SettingsService>();
+    final b = await windowManager.getBounds();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    s.windowWidth = b.width;
+    s.windowHeight = b.height;
+  }
+
+  @override
   void onWindowClose() async {
     final playback = context.read<PlaybackService>();
     playback.saveState();

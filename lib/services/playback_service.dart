@@ -120,6 +120,7 @@ class PlaybackService extends ChangeNotifier {
     if (track.id > 0) {
       _db?.addToHistory(track.id);
     }
+    saveState();
     await _audio.play(track.filePath);
   }
 
@@ -187,9 +188,29 @@ class PlaybackService extends ChangeNotifier {
     final s = _settings;
     final db = _db;
     if (s == null || db == null) return;
-    await setVolume(s.savedVolume);
+    _volume = s.savedVolume.clamp(0.0, 1.0);
+    await _audio.setVolume(_volume);
+    await _audio.setVolumeBoost(s.volumeBoost);
+    await _audio.setSpeed(s.audioSpeed);
+    await _audio.setPitch(s.audioPitch);
+    _audio.setCrossfade(
+      enabled: s.crossfadeEnabled,
+      seconds: s.crossfadeSeconds,
+    );
+    await _audio.setReplayGain(s.replayGainMode, s.preAmpGain);
+
+    _queue.repeatMode = switch (s.savedRepeatMode) {
+      'all' => RepeatMode.all,
+      'one' => RepeatMode.one,
+      _ => RepeatMode.none,
+    };
+    _queue.shuffleMode = s.savedShuffle ? ShuffleMode.on : ShuffleMode.off;
+
     final paths = s.savedQueuePaths;
-    if (paths.isEmpty) return;
+    if (paths.isEmpty) {
+      notifyListeners();
+      return;
+    }
     final restored = <Track>[];
     for (final p in paths) {
       final t = db.getTrackByPath(p);
@@ -198,7 +219,15 @@ class PlaybackService extends ChangeNotifier {
     if (restored.isNotEmpty) {
       final idx = s.savedQueueIndex.clamp(0, restored.length - 1);
       _queue.setQueue(restored, startIndex: idx);
-      _smtc.updateTrack(_queue.currentTrack);
+      final current = _queue.currentTrack;
+      _smtc.updateTrack(current);
+      if (current != null) {
+        final pos = Duration(milliseconds: s.savedPositionMs.clamp(0, current.duration.inMilliseconds));
+        _position = pos;
+        positionNotifier.value = pos;
+        _duration = current.duration;
+        await _audio.preparePaused(current.filePath, pos);
+      }
       notifyListeners();
     }
   }
@@ -207,6 +236,7 @@ class PlaybackService extends ChangeNotifier {
 
   Future<void> pause() async {
     await _audio.pause();
+    saveState();
     notifyListeners();
   }
 
@@ -231,6 +261,7 @@ class PlaybackService extends ChangeNotifier {
 
   Future<void> setVolume(double value) async {
     _volume = value.clamp(0.0, 1.0);
+    _settings?.savedVolume = _volume;
     await _audio.setVolume(_volume);
     notifyListeners();
   }
@@ -238,6 +269,7 @@ class PlaybackService extends ChangeNotifier {
   void toggleShuffle() {
     _queue.shuffleMode =
         isShuffle ? ShuffleMode.off : ShuffleMode.on;
+    _settings?.savedShuffle = isShuffle;
     notifyListeners();
   }
 
@@ -247,6 +279,7 @@ class PlaybackService extends ChangeNotifier {
       RepeatMode.all => RepeatMode.one,
       RepeatMode.one => RepeatMode.none,
     };
+    _settings?.savedRepeatMode = _queue.repeatMode.name;
     notifyListeners();
   }
 

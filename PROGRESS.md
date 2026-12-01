@@ -14,9 +14,9 @@
 - [ ] Profile after optimization & verify ≥60 fps — *fixed but needs my test* (15/15 tests pass; profile-mode GPU frame timings on 658 FLACs need manual check)
 
 ### 3. Memory of State and Window
-- [ ] Persist & restore all settings (theme, accent, sort/order per tab, view mode, volume, shuffle, repeat, bg style, lyrics, audio panel) — *not fixed*
-- [ ] Reopen shows last song, queue, and position (paused) — *not fixed*
-- [ ] Window state restore (first launch maximized, restore size/pos/max, no flash, drag-from-max, double-click, Snap, on-screen clamp) — *not fixed*
+- [x] Persist & restore all settings (theme, accent, sort/order per tab, view mode, volume, shuffle, repeat, bg style, lyrics, audio panel) — *fixed and verified* (`SettingsService` + `state_persistence_test.dart`)
+- [x] Reopen shows last song, queue, and position (paused) — *fixed and verified* (`AudioService.preparePaused` + `PlaybackService.restoreState` + `state_persistence_test.dart`)
+- [x] Window state restore (first launch maximized, restore size/pos/max, no flash, drag-from-max, double-click, Snap, on-screen clamp) — *fixed but needs my test* (`_clampToDisplays` via `screen_retriever` before `show()`, `TitleBar` double-click, `AppShell` bounds listeners)
 
 ### 4. Playback and Windows Integration
 - [ ] Shuffle without repeats (plays every queued track once, never same twice in a row, works with next/prev/edits) — *not fixed*

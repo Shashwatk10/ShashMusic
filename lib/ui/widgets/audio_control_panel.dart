@@ -69,8 +69,9 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 max: 2.0,
                 display: audio.speed.toStringAsFixed(2),
                 onChanged: (v) async {
+                  settings.audioSpeed = v;
                   await audio.setSpeed(v);
-                  setState(() {});
+                  if (mounted) setState(() {});
                 },
               ),
               _SliderRow(
@@ -81,8 +82,9 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 max: 2.0,
                 display: audio.pitch.toStringAsFixed(2),
                 onChanged: (v) async {
+                  settings.audioPitch = v;
                   await audio.setPitch(v);
-                  setState(() {});
+                  if (mounted) setState(() {});
                 },
               ),
               _SliderRow(
@@ -93,8 +95,9 @@ class _AudioControlPanelState extends State<AudioControlPanel> {
                 max: 200,
                 display: audio.volumeBoost.round().toString(),
                 onChanged: (v) async {
+                  settings.volumeBoost = v;
                   await audio.setVolumeBoost(v);
-                  setState(() {});
+                  if (mounted) setState(() {});
                 },
               ),
               const Divider(),

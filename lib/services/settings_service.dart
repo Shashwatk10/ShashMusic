@@ -243,6 +243,110 @@ class SettingsService extends ChangeNotifier {
 
   int get savedPositionMs => _prefs.getInt('savedPositionMs') ?? 0;
   set savedPositionMs(int v) => _prefs.setInt('savedPositionMs', v);
+
+  // ── Per-tab sort, order & view mode ───────────────────────────────────
+  String getTabSort(String tab, String defaultSort) =>
+      _prefs.getString('sort_$tab') ?? defaultSort;
+  void setTabSort(String tab, String value) =>
+      _prefs.setString('sort_$tab', value);
+
+  bool getTabAscending(String tab) => _prefs.getBool('asc_$tab') ?? true;
+  void setTabAscending(String tab, bool value) =>
+      _prefs.setBool('asc_$tab', value);
+
+  bool get tracksGridView => _prefs.getBool('tracksGridView') ?? false;
+  set tracksGridView(bool v) {
+    _prefs.setBool('tracksGridView', v);
+    notifyListeners();
+  }
+
+  bool get foldersGridView => _prefs.getBool('foldersGridView') ?? true;
+  set foldersGridView(bool v) {
+    _prefs.setBool('foldersGridView', v);
+    notifyListeners();
+  }
+
+  // ── Shuffle, Repeat & Now Playing Bg ──────────────────────────────────
+  bool get savedShuffle => _prefs.getBool('savedShuffle') ?? false;
+  set savedShuffle(bool v) => _prefs.setBool('savedShuffle', v);
+
+  String get savedRepeatMode => _prefs.getString('savedRepeatMode') ?? 'none';
+  set savedRepeatMode(String v) => _prefs.setString('savedRepeatMode', v);
+
+  String get nowPlayingBgMode =>
+      _prefs.getString('nowPlayingBgMode') ?? 'fluid';
+  set nowPlayingBgMode(String v) {
+    _prefs.setString('nowPlayingBgMode', v);
+    notifyListeners();
+  }
+
+  // ── Audio panel settings ──────────────────────────────────────────────
+  double get audioSpeed => _prefs.getDouble('audioSpeed') ?? 1.0;
+  set audioSpeed(double v) => _prefs.setDouble('audioSpeed', v);
+
+  double get audioPitch => _prefs.getDouble('audioPitch') ?? 1.0;
+  set audioPitch(double v) => _prefs.setDouble('audioPitch', v);
+
+  double get volumeBoost => _prefs.getDouble('volumeBoost') ?? 100.0;
+  set volumeBoost(double v) => _prefs.setDouble('volumeBoost', v);
+
+  // ── Lyrics display settings ───────────────────────────────────────────
+  double get lyricsFontSizeMin => _prefs.getDouble('lyricsFontSizeMin') ?? 28.0;
+  set lyricsFontSizeMin(double v) {
+    _prefs.setDouble('lyricsFontSizeMin', v.clamp(12.0, 128.0));
+    notifyListeners();
+  }
+
+  double get lyricsFontSizeMax => _prefs.getDouble('lyricsFontSizeMax') ?? 64.0;
+  set lyricsFontSizeMax(double v) {
+    _prefs.setDouble('lyricsFontSizeMax', v.clamp(12.0, 128.0));
+    notifyListeners();
+  }
+
+  String get lyricsAlignment => _prefs.getString('lyricsAlignment') ?? 'left';
+  set lyricsAlignment(String v) {
+    _prefs.setString('lyricsAlignment', v);
+    notifyListeners();
+  }
+
+  String get lyricsFontFamily =>
+      _prefs.getString('lyricsFontFamily') ?? 'Default';
+  set lyricsFontFamily(String v) {
+    _prefs.setString('lyricsFontFamily', v);
+    notifyListeners();
+  }
+
+  int get lyricsTextColor => _prefs.getInt('lyricsTextColor') ?? 0xFFFFFFFF;
+  set lyricsTextColor(int v) {
+    _prefs.setInt('lyricsTextColor', v);
+    notifyListeners();
+  }
+
+  int get lyricsBorderColor =>
+      _prefs.getInt('lyricsBorderColor') ?? 0x00000000;
+  set lyricsBorderColor(int v) {
+    _prefs.setInt('lyricsBorderColor', v);
+    notifyListeners();
+  }
+
+  // ── Window state ──────────────────────────────────────────────────────
+  bool get hasWindowState => _prefs.getBool('hasWindowState') ?? false;
+  set hasWindowState(bool v) => _prefs.setBool('hasWindowState', v);
+
+  bool get windowMaximized => _prefs.getBool('windowMaximized') ?? true;
+  set windowMaximized(bool v) => _prefs.setBool('windowMaximized', v);
+
+  double get windowX => _prefs.getDouble('windowX') ?? 80.0;
+  set windowX(double v) => _prefs.setDouble('windowX', v);
+
+  double get windowY => _prefs.getDouble('windowY') ?? 60.0;
+  set windowY(double v) => _prefs.setDouble('windowY', v);
+
+  double get windowWidth => _prefs.getDouble('windowWidth') ?? 1440.0;
+  set windowWidth(double v) => _prefs.setDouble('windowWidth', v);
+
+  double get windowHeight => _prefs.getDouble('windowHeight') ?? 900.0;
+  set windowHeight(double v) => _prefs.setDouble('windowHeight', v);
 }
 
 // ── Color hex extension ───────────────────────────────────────────────────

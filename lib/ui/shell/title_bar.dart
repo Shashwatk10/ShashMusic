@@ -72,7 +72,9 @@ class _TitleBarState extends State<TitleBar> {
     final colorScheme = theme.colorScheme;
 
     return GestureDetector(
+      behavior: HitTestBehavior.translucent,
       onPanStart: (_) => windowManager.startDragging(),
+      onDoubleTap: _onMaximizeRestore,
       child: Container(
         height: 40,
         color: colorScheme.surface,

@@ -69,6 +69,17 @@ class AudioService {
     await _applyPlaybackParams(player, _effectiveVolume());
   }
 
+  /// Opens [filePath] in a paused state and seeks to [position] (used on startup restore).
+  Future<void> preparePaused(String filePath, Duration position) async {
+    if (isTestMode || _disposed) return;
+    await player.open(Media(filePath), play: false);
+    if (_disposed) return;
+    await _applyPlaybackParams(player, _effectiveVolume());
+    if (position > Duration.zero) {
+      await player.seek(position);
+    }
+  }
+
   Future<void> _crossfadeTo(String filePath, int gen) async {
     final outgoing = player;
     final incoming = _secondaryPlayer;
@@ -145,16 +156,19 @@ class AudioService {
 
   Future<void> setVolumeBoost(double boostPercent) async {
     _volumeBoost = boostPercent.clamp(100.0, 200.0);
+    if (isTestMode || _disposed) return;
     await player.setVolume(_effectiveVolume());
   }
 
   Future<void> setSpeed(double speed) async {
     _speed = speed.clamp(0.25, 3.0);
+    if (isTestMode || _disposed) return;
     await player.setRate(_speed);
   }
 
   Future<void> setPitch(double pitch) async {
     _pitch = pitch.clamp(0.5, 2.0);
+    if (isTestMode || _disposed) return;
     await player.setPitch(_pitch);
   }
 

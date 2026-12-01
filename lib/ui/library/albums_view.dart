@@ -35,6 +35,9 @@ class _AlbumsViewState extends State<AlbumsView> {
   @override
   void initState() {
     super.initState();
+    final settings = context.read<SettingsService>();
+    _sortBy = settings.getTabSort('albums', 'Title');
+    _ascending = settings.getTabAscending('albums');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
@@ -130,14 +133,20 @@ class _AlbumsViewState extends State<AlbumsView> {
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
               onShuffle: () => _playAll(shuffle: true),
-              onSortChanged: (v) => setState(() {
-                _sortBy = v;
-                _albums = _sorted(_albums);
-              }),
-              onOrderChanged: (asc) => setState(() {
-                _ascending = asc;
-                _albums = _sorted(_albums);
-              }),
+              onSortChanged: (v) {
+                context.read<SettingsService>().setTabSort('albums', v);
+                setState(() {
+                  _sortBy = v;
+                  _albums = _sorted(_albums);
+                });
+              },
+              onOrderChanged: (asc) {
+                context.read<SettingsService>().setTabAscending('albums', asc);
+                setState(() {
+                  _ascending = asc;
+                  _albums = _sorted(_albums);
+                });
+              },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
             Expanded(
