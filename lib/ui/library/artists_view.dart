@@ -171,6 +171,8 @@ class _ArtistsViewState extends State<ArtistsView>
                             return Builder(
                               builder: (cardCtx) => InkWell(
                                 borderRadius: BorderRadius.circular(12),
+                                mouseCursor: SystemMouseCursors.click,
+                                hoverDuration: const Duration(milliseconds: 120),
                                 onTap: () => Navigator.of(context).push(
                                   AppMotion.containerTransformRoute<void>(
                                     context,

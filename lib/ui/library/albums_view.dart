@@ -13,6 +13,7 @@ import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
+import 'package:shash_music/ui/widgets/app_interactive.dart';
 import 'package:shash_music/ui/widgets/cover_image.dart';
 
 /// Grid view of album cards for the ALBUMS tab.
@@ -232,6 +233,10 @@ class _AlbumCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        hoverDuration: AppInteractive.hoverFadeDuration,
+        hoverColor: AppInteractive.hoverOverlay(colorScheme),
+        highlightColor: AppInteractive.pressedOverlay(colorScheme),
         onTap: () {
           Navigator.of(context).push(
             AppMotion.containerTransformRoute<void>(

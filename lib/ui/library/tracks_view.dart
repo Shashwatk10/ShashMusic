@@ -13,6 +13,7 @@ import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
+import 'package:shash_music/ui/widgets/app_interactive.dart';
 import 'package:shash_music/ui/widgets/cover_image.dart';
 
 /// Table and grid views of tracks for the TRACKS tab.
@@ -451,6 +452,9 @@ class _TrackRowState extends State<_TrackRow> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final border = cs.outlineVariant.withValues(alpha: 0.22);
+    final isPlaying = context.select<PlaybackService, bool>(
+      (p) => p.currentTrack?.filePath == widget.track.filePath,
+    );
 
     Widget cell(double width, Widget child) {
       return Container(
@@ -465,7 +469,8 @@ class _TrackRowState extends State<_TrackRow> {
       );
     }
 
-    return InkWell(
+    return AppInteractive(
+      isPlaying: isPlaying,
       onTap: widget.onTap,
       onSecondaryTapDown: (d) => showTrackContextMenu(
         context: context,
@@ -569,7 +574,7 @@ class _TrackRowState extends State<_TrackRow> {
               ),
             ],
           ),
-      ),
+        ),
     );
   }
 }
@@ -598,36 +603,38 @@ class _TrackGridCardState extends State<_TrackGridCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isPlaying = context.select<PlaybackService, bool>(
+      (p) => p.currentTrack?.filePath == widget.track.filePath,
+    );
     final albumPart = widget.track.album ?? 'Unknown Album';
     final subline = widget.track.year != null
         ? '$albumPart • ${widget.track.year}'
         : albumPart;
 
-    return Material(
-      color: cs.surfaceContainerLow,
+    return AppInteractive(
+      isPlaying: isPlaying,
+      backgroundColor: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-          onTap: widget.onTap,
-          onSecondaryTapDown: (d) => showTrackContextMenu(
-            context: context,
-            track: widget.track,
-            globalPosition: d.globalPosition,
-            onDeleted: widget.onChanged,
-            onRefreshed: widget.onChanged,
-          ),
-          onLongPress: () {
-            final box = context.findRenderObject() as RenderBox?;
-            final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-            showTrackContextMenu(
-              context: context,
-              track: widget.track,
-              globalPosition: pos,
-              onDeleted: widget.onChanged,
-              onRefreshed: widget.onChanged,
-            );
-          },
-          child: Row(
+      onTap: widget.onTap,
+      onSecondaryTapDown: (d) => showTrackContextMenu(
+        context: context,
+        track: widget.track,
+        globalPosition: d.globalPosition,
+        onDeleted: widget.onChanged,
+        onRefreshed: widget.onChanged,
+      ),
+      onLongPress: () {
+        final box = context.findRenderObject() as RenderBox?;
+        final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+        showTrackContextMenu(
+          context: context,
+          track: widget.track,
+          globalPosition: pos,
+          onDeleted: widget.onChanged,
+          onRefreshed: widget.onChanged,
+        );
+      },
+      child: Row(
             children: [
               SizedBox(
                 width: 74,
@@ -672,7 +679,6 @@ class _TrackGridCardState extends State<_TrackGridCard> {
               ),
             ],
           ),
-      ),
     );
   }
 }

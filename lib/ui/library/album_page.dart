@@ -14,6 +14,7 @@ import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
+import 'package:shash_music/ui/widgets/app_interactive.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 
 /// Album detail page matching `reference/07-album-page.png`.
@@ -234,7 +235,14 @@ class _AlbumPageState extends State<AlbumPage> {
                                           itemExtent: 52,
                                           itemBuilder: (ctx, i) {
                                             final t = _tracks[i];
-                                            return InkWell(
+                                            final isPlaying = ctx.select<
+                                                PlaybackService, bool>(
+                                              (p) =>
+                                                  p.currentTrack?.filePath ==
+                                                  t.filePath,
+                                            );
+                                            return AppInteractive(
+                                              isPlaying: isPlaying,
                                               onTap: () => context
                                                   .read<PlaybackService>()
                                                   .playAll(_tracks,

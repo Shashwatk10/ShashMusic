@@ -266,6 +266,8 @@ class _TabButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
+      mouseCursor: SystemMouseCursors.click,
+      hoverDuration: const Duration(milliseconds: 120),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
