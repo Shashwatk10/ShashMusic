@@ -1,6 +1,6 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 5 (Header, navigation, tags) complete on branch `v1.0`
+## Status: Section 6 (Search) complete on branch `v1.0`
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
@@ -13,7 +13,7 @@
   5. Removed hover/selection checkbox overlay from `TracksView` table & grid covers.
 - [x] **4. Hover and click feedback** — *fixed and verified*: shared `AppInteractive` (`120ms` `hoverDuration`, `SystemMouseCursors.click`, playing-track accent distinction without layout shift/list rebuilds) + global `ShashMusicTheme` hover/pressed/cursor tokens applied across tracks, albums, artists, album page, header tabs, lists, and buttons.
 - [x] **5. Header, navigation, tags** — *fixed and verified*: opens on TRACKS tab by default; slim 30px title bar with window buttons only + 56px header row with logo, tabs, ~280x40 search box, themed `miniplayer.png` (frosted glass dialog), `tag_editor.png` (current track or searchable track picker + safe handle release while playing), and settings; removed folder icon and moved "Open audio file" to Settings.
-- [ ] **6. Search** — *not started*
+- [x] **6. Search** — *fixed and verified*: 150ms debounced off-UI-isolate `LibraryService.searchAll` (matching title, artist, album, genre) rendering `SearchResultsView` overlay (Albums cards, Artists circles, bordered Tracks table, empty sections hidden, clear "No results" state), preserving underlying tab & scroll position on clear, Spacebar never pauses playback in search box.
 - [ ] **7. Sorting** — *not started*
 - [ ] **8. Lyrics and Now Playing** — *not started*
 - [ ] **9. Finish** — *not started*

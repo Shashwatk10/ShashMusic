@@ -51,6 +51,13 @@ class LibraryService {
   Future<List<Track>> search(String query) =>
       _read((db) => db.searchTracks(query));
 
+  Future<({List<Album> albums, List<Artist> artists, List<Track> tracks})>
+      searchAll(String query) => _read((db) => (
+            albums: db.searchAlbums(query),
+            artists: db.searchArtists(query),
+            tracks: db.searchTracks(query),
+          ));
+
   Future<Album?> getAlbumByTitle(String title) =>
       _read((db) => db.getAlbumByTitle(title));
 

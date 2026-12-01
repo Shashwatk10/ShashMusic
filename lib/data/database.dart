@@ -272,15 +272,57 @@ class AppDatabase {
     return result.isEmpty ? null : _mapTrack(result.first);
   }
 
+  static String _likePattern(String query) {
+    final escaped =
+        query.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
+    return '%$escaped%';
+  }
+
   List<Track> searchTracks(String query) {
-    final pattern = '%$query%';
+    final pattern = _likePattern(query);
     final result = _db.select(
       '''SELECT * FROM tracks
-         WHERE title LIKE ? OR artist LIKE ? OR album LIKE ?
-         ORDER BY title COLLATE NOCASE''',
-      [pattern, pattern, pattern],
+         WHERE title LIKE ? ESCAPE '\\'
+            OR artist LIKE ? ESCAPE '\\'
+            OR album LIKE ? ESCAPE '\\'
+            OR genre LIKE ? ESCAPE '\\'
+         ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE, id''',
+      [pattern, pattern, pattern, pattern],
     );
     return result.map(_mapTrack).toList();
+  }
+
+  List<Album> searchAlbums(String query) {
+    final pattern = _likePattern(query);
+    final result = _db.select(
+      '''SELECT a.*, COUNT(t.id) AS track_count
+         FROM albums a
+         LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+         WHERE a.title LIKE ? ESCAPE '\\'
+            OR a.artist LIKE ? ESCAPE '\\'
+            OR t.genre LIKE ? ESCAPE '\\'
+         GROUP BY a.id
+         ORDER BY a.title COLLATE NOCASE, a.artist COLLATE NOCASE, a.id''',
+      [pattern, pattern, pattern],
+    );
+    return result.map(_mapAlbum).toList();
+  }
+
+  List<Artist> searchArtists(String query) {
+    final pattern = _likePattern(query);
+    final result = _db.select(
+      '''SELECT ar.*,
+                COUNT(DISTINCT t.id)    AS track_count,
+                COUNT(DISTINCT t.album) AS album_count
+         FROM artists ar
+         LEFT JOIN tracks t ON t.artist = ar.name
+         WHERE ar.name LIKE ? ESCAPE '\\'
+            OR t.genre LIKE ? ESCAPE '\\'
+         GROUP BY ar.id
+         ORDER BY ar.name COLLATE NOCASE, ar.id''',
+      [pattern, pattern],
+    );
+    return result.map(_mapArtist).toList();
   }
 
   // ---------------------------------------------------------------------------

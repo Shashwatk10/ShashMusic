@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +17,7 @@ import 'package:shash_music/ui/library/tracks_view.dart';
 import 'package:shash_music/ui/library/artists_view.dart';
 import 'package:shash_music/ui/library/folders_view.dart';
 import 'package:shash_music/ui/library/playlists_view.dart';
+import 'package:shash_music/ui/library/search_results_view.dart';
 
 /// The tabs shown in the title bar.
 const List<String> kLibraryTabs = [
@@ -38,7 +41,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WindowListener {
   int _currentTabIndex = 1; // Open on TRACKS tab by default.
-  String _searchQuery = '';
+  String _debouncedSearch = '';
+  Timer? _searchDebounce;
   final List<bool> _tabScrolled = List<bool>.filled(5, false);
 
   @override
@@ -73,6 +77,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     windowManager.removeListener(this);
     super.dispose();
@@ -158,21 +163,44 @@ class _AppShellState extends State<AppShell> with WindowListener {
             tabs: kLibraryTabs,
             isScrolled: _tabScrolled[_currentTabIndex],
             onTabChanged: (index) {
-              setState(() => _currentTabIndex = index);
+              setState(() {
+                _currentTabIndex = index;
+                _debouncedSearch = '';
+              });
             },
             onSearchChanged: (q) {
-              setState(() => _searchQuery = q);
+              _searchDebounce?.cancel();
+              if (q.trim().isEmpty) {
+                if (_debouncedSearch.isNotEmpty) {
+                  setState(() => _debouncedSearch = '');
+                }
+                return;
+              }
+              _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+                if (mounted) setState(() => _debouncedSearch = q);
+              });
             },
           ),
           Expanded(
-            child: IndexedStack(
-              index: _currentTabIndex,
+            child: Stack(
               children: [
-                _wrapScrollTab(0, AlbumsView(searchQuery: _searchQuery)),
-                _wrapScrollTab(1, TracksView(searchQuery: _searchQuery)),
-                _wrapScrollTab(2, ArtistsView(searchQuery: _searchQuery)),
-                _wrapScrollTab(3, const FoldersView()),
-                _wrapScrollTab(4, const PlaylistsView()),
+                IndexedStack(
+                  index: _currentTabIndex,
+                  children: [
+                    _wrapScrollTab(0, const AlbumsView()),
+                    _wrapScrollTab(1, const TracksView()),
+                    _wrapScrollTab(2, const ArtistsView()),
+                    _wrapScrollTab(3, const FoldersView()),
+                    _wrapScrollTab(4, const PlaylistsView()),
+                  ],
+                ),
+                if (_debouncedSearch.trim().isNotEmpty)
+                  Positioned.fill(
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: SearchResultsView(query: _debouncedSearch),
+                    ),
+                  ),
               ],
             ),
           ),
