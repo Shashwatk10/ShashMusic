@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import 'package:shash_music/core/theme.dart';
@@ -184,11 +187,21 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _SectionHeader('Lyrics', colorScheme),
                 SwitchListTile(
-                  title: const Text('Enable lyrics'),
+                  secondary: CircleAvatar(
+                    backgroundColor: colorScheme.primaryContainer,
+                    child: Icon(Icons.lyrics_outlined,
+                        color: colorScheme.onPrimaryContainer, size: 18),
+                  ),
+                  title: const Text('Lyrics'),
                   value: settings.lyricsEnabled,
                   onChanged: (v) => settings.lyricsEnabled = v,
                 ),
                 SwitchListTile(
+                  secondary: CircleAvatar(
+                    backgroundColor: colorScheme.primaryContainer,
+                    child: Icon(Icons.translate,
+                        color: colorScheme.onPrimaryContainer, size: 18),
+                  ),
                   title: const Text('Find missing lyrics online'),
                   subtitle: const Text(
                     'Queries lrclib.net with track title, artist, album and duration.',
@@ -196,13 +209,111 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.onlineLyricsEnabled,
                   onChanged: (v) => settings.onlineLyricsEnabled = v,
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Lyrics size: ${settings.lyricsFontSizeMin.round()}/${settings.lyricsFontSizeMax.round()}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      RangeSlider(
+                        values: RangeValues(
+                          settings.lyricsFontSizeMin.clamp(12, 128),
+                          settings.lyricsFontSizeMax.clamp(12, 128),
+                        ),
+                        min: 12,
+                        max: 128,
+                        divisions: 116,
+                        labels: RangeLabels(
+                          '${settings.lyricsFontSizeMin.round()}',
+                          '${settings.lyricsFontSizeMax.round()}',
+                        ),
+                        onChanged: (v) {
+                          settings.lyricsFontSizeMin = v.start;
+                          settings.lyricsFontSizeMax = v.end;
+                        },
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('12',
+                              style: Theme.of(context).textTheme.labelSmall),
+                          Text(
+                            '${settings.lyricsFontSizeMin.round()} – ${settings.lyricsFontSizeMax.round()}',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                          Text('128',
+                              style: Theme.of(context).textTheme.labelSmall),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: colorScheme.primaryContainer,
+                    child: Icon(Icons.format_align_left,
+                        color: colorScheme.onPrimaryContainer, size: 18),
+                  ),
+                  title: const Text('Lyrics alignment'),
+                  subtitle: Text(
+                    settings.lyricsAlignment[0].toUpperCase() +
+                        settings.lyricsAlignment.substring(1),
+                  ),
+                  onTap: () => _showLyricsAlignmentDialog(context, settings),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: colorScheme.primaryContainer,
+                    child: Icon(Icons.font_download_outlined,
+                        color: colorScheme.onPrimaryContainer, size: 18),
+                  ),
+                  title: const Text('Lyrics font family'),
+                  subtitle: Text(settings.lyricsFontFamily),
+                  onTap: () => _showFontPickerDialog(context, settings),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Color(settings.lyricsTextColor),
+                  ),
+                  title: const Text('Lyrics color'),
+                  subtitle: Text(Color(settings.lyricsTextColor).toHex()),
+                  onTap: () => _showColorDialog(
+                    context,
+                    title: 'Lyrics color',
+                    initial: Color(settings.lyricsTextColor),
+                    defaultColor: Colors.white,
+                    onSelected: (c) =>
+                        settings.lyricsTextColor = c.toARGB32(),
+                  ),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Color(settings.lyricsBorderColor),
+                  ),
+                  title: const Text('Lyrics border color'),
+                  subtitle: Text(Color(settings.lyricsBorderColor).toHex()),
+                  onTap: () => _showColorDialog(
+                    context,
+                    title: 'Lyrics border color',
+                    initial: Color(settings.lyricsBorderColor),
+                    defaultColor: Colors.white,
+                    onSelected: (c) =>
+                        settings.lyricsBorderColor = c.toARGB32(),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.cleaning_services_outlined),
                   title: const Text('Clear downloaded lyrics'),
                   onTap: () {
                     context.read<LrclibService>().clearCache();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Cleared downloaded lyrics cache')),
+                      const SnackBar(
+                          content: Text('Cleared downloaded lyrics cache')),
                     );
                   },
                 ),
@@ -405,6 +516,277 @@ class _SectionHeader extends StatelessWidget {
               color: colorScheme.primary,
               fontWeight: FontWeight.w600,
             ),
+      ),
+    );
+  }
+}
+
+Future<void> _showLyricsAlignmentDialog(
+  BuildContext context,
+  SettingsService settings,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Lyrics alignment'),
+      content: RadioGroup<String>(
+        groupValue: settings.lyricsAlignment,
+        onChanged: (v) {
+          if (v != null) settings.lyricsAlignment = v;
+          Navigator.of(ctx).pop();
+        },
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile(value: 'start', title: Text('Start')),
+            RadioListTile(value: 'center', title: Text('Center')),
+            RadioListTile(value: 'end', title: Text('End')),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _showColorDialog(
+  BuildContext context, {
+  required String title,
+  required Color initial,
+  required Color defaultColor,
+  required ValueChanged<Color> onSelected,
+}) {
+  final hexController = TextEditingController(text: initial.toHex());
+  const swatches = [
+    Colors.white,
+    Color(0xFFE0E0E0),
+    Color(0xFF7FBF8A),
+    Color(0xFFC2C1FF),
+    Color(0xFF64B5F6),
+    Color(0xFFF06292),
+    Color(0xFFFFB74D),
+    Colors.black,
+  ];
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 280,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GridView.count(
+              crossAxisCount: 4,
+              shrinkWrap: true,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              children: [
+                for (final c in swatches)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      onSelected(c);
+                      Navigator.of(ctx).pop();
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: c,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Theme.of(ctx).colorScheme.outline,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: hexController,
+              decoration: const InputDecoration(
+                labelText: 'Custom hex (#RRGGBB)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onSubmitted: (val) {
+                final cleaned = val.trim().replaceAll('#', '');
+                if (cleaned.length == 6) {
+                  final parsed = int.tryParse('FF$cleaned', radix: 16);
+                  if (parsed != null) {
+                    onSelected(Color(parsed));
+                    Navigator.of(ctx).pop();
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            onSelected(defaultColor);
+            Navigator.of(ctx).pop();
+          },
+          child: const Text('Reset'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _showFontPickerDialog(
+  BuildContext context,
+  SettingsService settings,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _FontPickerDialog(
+      initial: settings.lyricsFontFamily,
+      onSelected: (font) => settings.lyricsFontFamily = font,
+    ),
+  );
+}
+
+class _FontPickerDialog extends StatefulWidget {
+  const _FontPickerDialog({
+    required this.initial,
+    required this.onSelected,
+  });
+
+  final String initial;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<_FontPickerDialog> createState() => _FontPickerDialogState();
+}
+
+class _FontPickerDialogState extends State<_FontPickerDialog> {
+  late String _selected;
+  String _query = '';
+  late final List<String> _fonts;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initial;
+    _fonts = _discoverFonts();
+  }
+
+  static List<String> _discoverFonts() {
+    final set = <String>{
+      'Segoe UI',
+      'Arial',
+      'Bahnschrift',
+      'Calibri',
+      'Cambria',
+      'Consolas',
+      'Georgia',
+      'Impact',
+      'Tahoma',
+      'Times New Roman',
+      'Trebuchet MS',
+      'Verdana',
+    };
+    try {
+      final dir = Directory(r'C:\Windows\Fonts');
+      if (dir.existsSync()) {
+        for (final f in dir.listSync()) {
+          if (f is File) {
+            final ext = p.extension(f.path).toLowerCase();
+            if (ext == '.ttf' || ext == '.otf') {
+              set.add(p.basenameWithoutExtension(f.path));
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    final list = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return ['Default', ...list];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _query.isEmpty
+        ? _fonts
+        : _fonts
+            .where((f) => f.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360, maxHeight: 560),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Lyrics font family',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Search fonts…',
+                  prefixIcon: Icon(Icons.search, size: 18),
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: RadioGroup<String>(
+                  groupValue: _selected,
+                  onChanged: (v) {
+                    if (v != null) setState(() => _selected = v);
+                  },
+                  child: ListView.builder(
+                    itemCount: filtered.length,
+                    itemExtent: 44,
+                    itemBuilder: (_, i) {
+                      final font = filtered[i];
+                      return RadioListTile<String>(
+                        value: font,
+                        dense: true,
+                        title: Text(
+                          font,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: font == 'Default'
+                              ? null
+                              : TextStyle(fontFamily: font),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      widget.onSelected(_selected);
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('Okay'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/services/playback_service.dart';
@@ -37,12 +38,29 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WindowListener {
   int _currentTabIndex = 0;
   String _searchQuery = '';
+  final List<bool> _tabScrolled = List<bool>.filled(5, false);
 
   @override
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstLaunch());
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.space) return false;
+    final focusCtx = FocusManager.instance.primaryFocus?.context;
+    if (focusCtx != null) {
+      if (focusCtx.widget is EditableText ||
+          focusCtx.findAncestorWidgetOfExactType<EditableText>() != null) {
+        return false;
+      }
+    }
+    if (!mounted) return false;
+    context.read<PlaybackService>().togglePlayPause();
+    return true;
   }
 
   Future<void> _checkFirstLaunch() async {
@@ -78,8 +96,52 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     windowManager.removeListener(this);
     super.dispose();
+  }
+
+  @override
+  void onWindowMaximize() {
+    final s = context.read<SettingsService>();
+    s.hasWindowState = true;
+    s.windowMaximized = true;
+  }
+
+  @override
+  void onWindowUnmaximize() async {
+    final s = context.read<SettingsService>();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    final b = await windowManager.getBounds();
+    s.windowX = b.left;
+    s.windowY = b.top;
+    s.windowWidth = b.width;
+    s.windowHeight = b.height;
+  }
+
+  @override
+  void onWindowMoved() async {
+    if (await windowManager.isMaximized()) return;
+    if (!mounted) return;
+    final s = context.read<SettingsService>();
+    final b = await windowManager.getBounds();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    s.windowX = b.left;
+    s.windowY = b.top;
+  }
+
+  @override
+  void onWindowResized() async {
+    if (await windowManager.isMaximized()) return;
+    if (!mounted) return;
+    final s = context.read<SettingsService>();
+    final b = await windowManager.getBounds();
+    s.hasWindowState = true;
+    s.windowMaximized = false;
+    s.windowWidth = b.width;
+    s.windowHeight = b.height;
   }
 
   @override
@@ -87,24 +149,26 @@ class _AppShellState extends State<AppShell> with WindowListener {
     final playback = context.read<PlaybackService>();
     playback.saveState();
     await playback.pause();
+    await windowManager.setProgressBar(-1).catchError((_) {});
     await windowManager.destroy();
   }
 
-  Widget _buildBody() {
-    switch (_currentTabIndex) {
-      case 0:
-        return AlbumsView(searchQuery: _searchQuery);
-      case 1:
-        return TracksView(searchQuery: _searchQuery);
-      case 2:
-        return ArtistsView(searchQuery: _searchQuery);
-      case 3:
-        return const FoldersView();
-      case 4:
-        return const PlaylistsView();
-      default:
-        return AlbumsView(searchQuery: _searchQuery);
-    }
+  Widget _wrapScrollTab(int index, Widget child) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical &&
+            (n is ScrollUpdateNotification ||
+                n is ScrollEndNotification ||
+                n is OverscrollNotification)) {
+          final scrolled = n.metrics.pixels > 4.0;
+          if (scrolled != _tabScrolled[index]) {
+            setState(() => _tabScrolled[index] = scrolled);
+          }
+        }
+        return false;
+      },
+      child: RepaintBoundary(child: child),
+    );
   }
 
   @override
@@ -115,6 +179,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
           TitleBar(
             currentTabIndex: _currentTabIndex,
             tabs: kLibraryTabs,
+            isScrolled: _tabScrolled[_currentTabIndex],
             onTabChanged: (index) {
               setState(() => _currentTabIndex = index);
             },
@@ -123,9 +188,15 @@ class _AppShellState extends State<AppShell> with WindowListener {
             },
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: _buildBody(),
+            child: IndexedStack(
+              index: _currentTabIndex,
+              children: [
+                _wrapScrollTab(0, AlbumsView(searchQuery: _searchQuery)),
+                _wrapScrollTab(1, TracksView(searchQuery: _searchQuery)),
+                _wrapScrollTab(2, ArtistsView(searchQuery: _searchQuery)),
+                _wrapScrollTab(3, const FoldersView()),
+                _wrapScrollTab(4, const PlaylistsView()),
+              ],
             ),
           ),
           const SizedBox(

@@ -3,7 +3,7 @@
 name: shash_music
 description: "Shash Music – A local-first, offline-capable music player for Windows."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.0
@@ -24,9 +24,7 @@ dependencies:
 
   # Window management
   window_manager: ^0.5.2
-
-  # Windows media controls (SMTC)
-  smtc_windows: ^1.1.0
+  screen_retriever: ^0.2.2
 
   # State management
   provider: ^6.1.4

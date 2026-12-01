@@ -4,11 +4,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/album.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
-import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/album_page.dart';
@@ -35,6 +35,9 @@ class _AlbumsViewState extends State<AlbumsView> {
   @override
   void initState() {
     super.initState();
+    final settings = context.read<SettingsService>();
+    _sortBy = settings.getTabSort('albums', 'Title');
+    _ascending = settings.getTabAscending('albums');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
@@ -105,13 +108,10 @@ class _AlbumsViewState extends State<AlbumsView> {
     final tracks = await context.read<LibraryService>().getTracks();
     if (tracks.isEmpty || !mounted) return;
     final playback = context.read<PlaybackService>();
-    final queue = context.read<QueueService>();
     if (shuffle) {
-      queue.shuffleMode = ShuffleMode.on;
-    }
-    await playback.playAll(tracks);
-    if (shuffle) {
-      queue.shuffle();
+      await playback.playShuffled(tracks);
+    } else {
+      await playback.playAll(tracks);
     }
   }
 
@@ -130,14 +130,20 @@ class _AlbumsViewState extends State<AlbumsView> {
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
               onShuffle: () => _playAll(shuffle: true),
-              onSortChanged: (v) => setState(() {
-                _sortBy = v;
-                _albums = _sorted(_albums);
-              }),
-              onOrderChanged: (asc) => setState(() {
-                _ascending = asc;
-                _albums = _sorted(_albums);
-              }),
+              onSortChanged: (v) {
+                context.read<SettingsService>().setTabSort('albums', v);
+                setState(() {
+                  _sortBy = v;
+                  _albums = _sorted(_albums);
+                });
+              },
+              onOrderChanged: (asc) {
+                context.read<SettingsService>().setTabAscending('albums', asc);
+                setState(() {
+                  _ascending = asc;
+                  _albums = _sorted(_albums);
+                });
+              },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
             Expanded(
@@ -195,7 +201,11 @@ class _AlbumCard extends StatelessWidget {
       child: InkWell(
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => AlbumPage(album: album)),
+            AppMotion.containerTransformRoute<void>(
+              context,
+              sourceRect: AppMotion.globalBoundsOf(context),
+              builder: (_) => AlbumPage(album: album),
+            ),
           );
         },
         child: Column(

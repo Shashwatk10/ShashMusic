@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/data/models/album.dart';
@@ -21,6 +24,7 @@ class AppDatabase {
     _db.execute('PRAGMA foreign_keys = ON');
     _createTables();
     _ensureBuiltInPlaylists();
+    _migrate();
   }
 
   // ---------------------------------------------------------------------------
@@ -122,6 +126,40 @@ class AppDatabase {
     );
   }
 
+  void _migrate() {
+    final version =
+        _db.select('PRAGMA user_version').first['user_version'] as int;
+    if (version < 2) {
+      // Backfill date_added from each file's disk creation time without
+      // touching playlists, play history, or custom user data.
+      final rows = _db.select('SELECT id, file_path FROM tracks');
+      if (rows.isNotEmpty) {
+        transaction(() {
+          final stmt =
+              _db.prepare('UPDATE tracks SET date_added = ? WHERE id = ?');
+          try {
+            for (final row in rows) {
+              final id = row['id'] as int;
+              final filePath = row['file_path'] as String;
+              try {
+                final file = File(filePath);
+                if (file.existsSync()) {
+                  final createdMs = file.statSync().changed.millisecondsSinceEpoch;
+                  stmt.execute([createdMs, id]);
+                }
+              } catch (_) {
+                // Keep existing date_added if the file cannot be stat'd.
+              }
+            }
+          } finally {
+            stmt.dispose();
+          }
+        });
+      }
+      _db.execute('PRAGMA user_version = 2');
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Row mappers
   // ---------------------------------------------------------------------------
@@ -190,7 +228,8 @@ class AppDatabase {
   // ---------------------------------------------------------------------------
 
   List<Track> getAllTracks() {
-    final result = _db.select('SELECT * FROM tracks ORDER BY title COLLATE NOCASE');
+    final result = _db.select(
+        'SELECT * FROM tracks ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE, id');
     return result.map(_mapTrack).toList();
   }
 
@@ -278,6 +317,7 @@ class AppDatabase {
            bitrate=excluded.bitrate, sample_rate=excluded.sample_rate,
            channels=excluded.channels, codec=excluded.codec,
            cover_path=excluded.cover_path, lyrics=excluded.lyrics,
+           date_added=excluded.date_added,
            date_modified=excluded.date_modified''',
       [
         title, artist, albumArtist, album, genre, year, trackNumber,
@@ -294,6 +334,82 @@ class AppDatabase {
     _db.execute('DELETE FROM tracks WHERE file_path = ?', [filePath]);
   }
 
+  /// Returns a map of normalized lowercase file path -> (fileSize, modifiedMs, coverPath)
+  /// so full scans can skip unchanged files cleanly.
+  Map<String, ({int fileSize, int modifiedMs, String? coverPath})>
+      getExistingTrackSignatures() {
+    final rows = _db.select(
+        'SELECT file_path, file_size, date_modified, cover_path FROM tracks');
+    final map = <String, ({int fileSize, int modifiedMs, String? coverPath})>{};
+    for (final row in rows) {
+      final path = p.normalize(row['file_path'] as String).toLowerCase();
+      map[path] = (
+        fileSize: row['file_size'] as int,
+        modifiedMs: row['date_modified'] as int,
+        coverPath: row['cover_path'] as String?,
+      );
+    }
+    return map;
+  }
+
+  /// Removes tracks that were deleted from disk or belong to removed folders,
+  /// while preserving tracks whose configured root folder is temporarily
+  /// unavailable (e.g. an unmounted drive). Also prunes orphaned albums/artists.
+  void cleanupAfterScan({
+    required Set<String> presentPathsLower,
+    required List<String> unmountedFolders,
+  }) {
+    final unmountedPrefixes = unmountedFolders
+        .map((f) => '${p.normalize(f).toLowerCase()}${p.separator}')
+        .toList();
+    final unmountedExact =
+        unmountedFolders.map((f) => p.normalize(f).toLowerCase()).toSet();
+
+    bool isUnderUnmounted(String normLower) {
+      if (unmountedExact.contains(normLower)) return true;
+      for (final prefix in unmountedPrefixes) {
+        if (normLower.startsWith(prefix)) return true;
+      }
+      return false;
+    }
+
+    final rows = _db.select('SELECT id, file_path FROM tracks');
+    final toDelete = <int>[];
+    for (final row in rows) {
+      final id = row['id'] as int;
+      final normLower = p.normalize(row['file_path'] as String).toLowerCase();
+      if (!presentPathsLower.contains(normLower) &&
+          !isUnderUnmounted(normLower)) {
+        toDelete.add(id);
+      }
+    }
+
+    if (toDelete.isEmpty) return;
+
+    transaction(() {
+      final stmt = _db.prepare('DELETE FROM tracks WHERE id = ?');
+      try {
+        for (final id in toDelete) {
+          stmt.execute([id]);
+        }
+      } finally {
+        stmt.dispose();
+      }
+      _db.execute('''
+        DELETE FROM albums WHERE id NOT IN (
+          SELECT DISTINCT a.id FROM albums a
+          INNER JOIN tracks t
+            ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+        )
+      ''');
+      _db.execute('''
+        DELETE FROM artists WHERE name NOT IN (
+          SELECT DISTINCT artist FROM tracks
+        )
+      ''');
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Album queries & mutations
   // ---------------------------------------------------------------------------
@@ -304,7 +420,7 @@ class AppDatabase {
       FROM albums a
       LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
       GROUP BY a.id
-      ORDER BY a.title COLLATE NOCASE
+      ORDER BY a.title COLLATE NOCASE, a.artist COLLATE NOCASE, a.id
     ''');
     return result.map(_mapAlbum).toList();
   }
@@ -335,7 +451,7 @@ class AppDatabase {
       FROM artists ar
       LEFT JOIN tracks t ON t.artist = ar.name
       GROUP BY ar.id
-      ORDER BY ar.name COLLATE NOCASE
+      ORDER BY ar.name COLLATE NOCASE, ar.id
     ''');
     return result.map(_mapArtist).toList();
   }
@@ -487,8 +603,9 @@ class AppDatabase {
 
   void addToHistory(int trackId) {
     _db.execute(
-      'INSERT INTO play_history (track_id, played_at) VALUES (?, ?)',
-      [trackId, DateTime.now().millisecondsSinceEpoch],
+      '''INSERT INTO play_history (track_id, played_at)
+         SELECT id, ? FROM tracks WHERE id = ?''',
+      [DateTime.now().millisecondsSinceEpoch, trackId],
     );
   }
 

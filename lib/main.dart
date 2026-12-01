@@ -8,6 +8,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/core/app.dart';
@@ -16,6 +17,9 @@ import 'package:shash_music/services/app_logger.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Generous cover-art memory cache for hitch-free scrolling.
+  PaintingBinding.instance.imageCache.maximumSize = 2000;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 256 * 1024 * 1024;
 
   final localAppData = Platform.environment['LOCALAPPDATA'];
   if (localAppData != null && localAppData.isNotEmpty) {
@@ -83,15 +87,31 @@ void main(List<String> args) async {
     );
   }
 
-  const windowOptions = WindowOptions(
-    size: Size(1440, 900),
-    minimumSize: Size(960, 600),
-    backgroundColor: Color(0xFF141318),
+  final savedSize = di != null && di.settingsService.hasWindowState
+      ? Size(
+          di.settingsService.windowWidth.clamp(960.0, 3840.0),
+          di.settingsService.windowHeight.clamp(600.0, 2160.0),
+        )
+      : const Size(1440, 900);
+
+  final windowOptions = WindowOptions(
+    size: savedSize,
+    minimumSize: const Size(960, 600),
+    backgroundColor: const Color(0xFF141318),
     title: 'Shash Music',
     titleBarStyle: TitleBarStyle.hidden,
   );
 
   await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    final s = di?.settingsService;
+    if (s == null || !s.hasWindowState || s.windowMaximized) {
+      await windowManager.maximize();
+    } else {
+      final bounds = await _clampToDisplays(
+        Rect.fromLTWH(s.windowX, s.windowY, savedSize.width, savedSize.height),
+      );
+      await windowManager.setBounds(bounds);
+    }
     await windowManager.show();
     await windowManager.focus();
   });
@@ -112,5 +132,32 @@ void main(List<String> args) async {
         unawaited(initializedDi.scannerService.scan());
       }
     }
+  }
+}
+
+Future<Rect> _clampToDisplays(Rect desired) async {
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    if (displays.isEmpty) return desired;
+    // Find a display that intersects or fall back to primary.
+    Display target = displays.first;
+    for (final d in displays) {
+      final pos = d.visiblePosition ?? Offset.zero;
+      final size = d.visibleSize ?? d.size;
+      final rect = pos & size;
+      if (rect.overlaps(desired)) {
+        target = d;
+        break;
+      }
+    }
+    final visPos = target.visiblePosition ?? Offset.zero;
+    final visSize = target.visibleSize ?? target.size;
+    final w = desired.width.clamp(960.0, visSize.width);
+    final h = desired.height.clamp(600.0, visSize.height);
+    final x = desired.left.clamp(visPos.dx, (visPos.dx + visSize.width - w).clamp(visPos.dx, double.infinity));
+    final y = desired.top.clamp(visPos.dy, (visPos.dy + visSize.height - h).clamp(visPos.dy, double.infinity));
+    return Rect.fromLTWH(x, y, w, h);
+  } catch (_) {
+    return desired;
   }
 }

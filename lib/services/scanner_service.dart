@@ -55,9 +55,12 @@ class ScannerService extends ChangeNotifier {
 
     try {
       AppLogger.log('scan: collecting audio files from $folders');
-      final files = await _collectAudioFiles(folders);
+      final existing = _db.getExistingTrackSignatures();
+      final collected = await _collectAudioFiles(folders, existing);
+      final files = collected.filesToScan;
       final total = files.length;
-      AppLogger.log('scan: found $total audio files');
+      AppLogger.log(
+          'scan: found ${collected.presentPathsLower.length} audio files ($total new/modified)');
 
       final coversDir = _appDirs.coversDir;
       final logPath = _appDirs.logFile;
@@ -100,7 +103,7 @@ class ScannerService extends ChangeNotifier {
                 channels: r.channels,
                 codec: r.codec,
                 coverPath: r.coverPath,
-                dateAdded: DateTime.now(),
+                dateAdded: DateTime.fromMillisecondsSinceEpoch(r.createdMs),
                 dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
               );
             }
@@ -111,12 +114,17 @@ class ScannerService extends ChangeNotifier {
         await Future<void>.delayed(Duration.zero);
       }
 
+      _db.cleanupAfterScan(
+        presentPathsLower: collected.presentPathsLower,
+        unmountedFolders: collected.unmountedFolders,
+      );
+
       _progressController.add(ScanProgress(
         scanned: total,
         total: total,
         currentFile: '',
       ));
-      AppLogger.log('scan: finished ($total files)');
+      AppLogger.log('scan: finished ($total files scanned)');
     } catch (e, st) {
       AppLogger.log('scan: fatal error', e, st);
     } finally {
@@ -155,7 +163,7 @@ class ScannerService extends ChangeNotifier {
         channels: r.channels,
         codec: r.codec,
         coverPath: r.coverPath,
-        dateAdded: DateTime.now(),
+        dateAdded: DateTime.fromMillisecondsSinceEpoch(r.createdMs),
         dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
       );
     });
@@ -186,7 +194,7 @@ class ScannerService extends ChangeNotifier {
       channels: r.channels,
       codec: r.codec,
       coverPath: r.coverPath,
-      dateAdded: DateTime.now(),
+      dateAdded: DateTime.fromMillisecondsSinceEpoch(r.createdMs),
       dateModified: DateTime.fromMillisecondsSinceEpoch(r.modifiedMs),
     );
   }
@@ -199,27 +207,63 @@ class ScannerService extends ChangeNotifier {
     return Isolate.run(() => _scanBatchInIsolate(batch, coversDir, logPath));
   }
 
-  Future<List<String>> _collectAudioFiles(List<String> folders) async {
+  Future<
+      ({
+        List<String> filesToScan,
+        Set<String> presentPathsLower,
+        List<String> unmountedFolders,
+      })> _collectAudioFiles(
+    List<String> folders,
+    Map<String, ({int fileSize, int modifiedMs, String? coverPath})> existing,
+  ) async {
     return Isolate.run(() {
-      final results = <String>[];
+      final filesToScan = <String>[];
+      final presentPathsLower = <String>{};
+      final unmountedFolders = <String>[];
       final exts = AppConstants.supportedAudioExtensions
           .map((e) => '.$e')
           .toSet();
 
       for (final folder in folders) {
         final dir = Directory(folder);
-        if (!dir.existsSync()) continue;
+        if (!dir.existsSync()) {
+          unmountedFolders.add(folder);
+          continue;
+        }
 
-        for (final entity in dir.listSync(recursive: true)) {
-          if (entity is File) {
+        try {
+          for (final entity in dir.listSync(recursive: true)) {
+            if (entity is! File) continue;
             final ext = p.extension(entity.path).toLowerCase();
-            if (exts.contains(ext)) {
-              results.add(entity.path);
+            if (!exts.contains(ext)) continue;
+
+            final normLower = p.normalize(entity.path).toLowerCase();
+            if (!presentPathsLower.add(normLower)) continue; // deduplicate
+
+            final sig = existing[normLower];
+            if (sig != null) {
+              try {
+                final stat = entity.statSync();
+                final coverOk = sig.coverPath == null ||
+                    File(sig.coverPath!).existsSync();
+                if (stat.size == sig.fileSize &&
+                    stat.modified.millisecondsSinceEpoch == sig.modifiedMs &&
+                    coverOk) {
+                  continue; // unchanged
+                }
+              } catch (_) {}
             }
+            filesToScan.add(entity.path);
           }
+        } catch (_) {
+          // Ignore unreadable directory entries so other folders still scan.
         }
       }
-      return results;
+      return (
+        filesToScan: filesToScan,
+        presentPathsLower: presentPathsLower,
+        unmountedFolders: unmountedFolders,
+      );
     });
   }
 
@@ -292,6 +336,7 @@ List<_ScannedTrackRecord> _scanBatchInIsolate(
         out.add(_ScannedTrackRecord(
           filePath: filePath,
           fileSize: stat.size,
+          createdMs: stat.changed.millisecondsSinceEpoch,
           modifiedMs: stat.modified.millisecondsSinceEpoch,
           title: title,
           artist: artist,
@@ -320,6 +365,7 @@ class _ScannedTrackRecord {
   const _ScannedTrackRecord({
     required this.filePath,
     required this.fileSize,
+    required this.createdMs,
     required this.modifiedMs,
     required this.title,
     required this.artist,
@@ -337,6 +383,7 @@ class _ScannedTrackRecord {
 
   final String filePath;
   final int fileSize;
+  final int createdMs;
   final int modifiedMs;
   final String title;
   final String artist;

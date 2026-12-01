@@ -14,6 +14,7 @@ class LibraryToolbar extends StatelessWidget {
     required this.onShuffle,
     required this.onSortChanged,
     required this.onOrderChanged,
+    this.leadingSortWidget,
   });
 
   final List<String> sortOptions;
@@ -23,54 +24,81 @@ class LibraryToolbar extends StatelessWidget {
   final VoidCallback onShuffle;
   final ValueChanged<String> onSortChanged;
   final ValueChanged<bool> onOrderChanged;
+  final Widget? leadingSortWidget;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          FilledButton.icon(
-            icon: const Icon(Icons.play_arrow, size: 18),
-            label: const Text('Play all'),
-            onPressed: onPlayAll,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton.icon(
+                      icon: const Icon(Icons.play_arrow, size: 18),
+                      label: const Text('Play all'),
+                      onPressed: onPlayAll,
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.shuffle, size: 18),
+                      label: const Text('Shuffle'),
+                      onPressed: onShuffle,
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (leadingSortWidget != null) ...[
+                      leadingSortWidget!,
+                      const SizedBox(width: 8),
+                    ],
+                    Text('Sort by: ',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    DropdownButton<String>(
+                      value: selectedSort,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                      items: sortOptions
+                          .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) onSortChanged(v);
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                    Text('Order: ',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    DropdownButton<bool>(
+                      value: ascending,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                      items: const [
+                        DropdownMenuItem(value: true, child: Text('Ascending')),
+                        DropdownMenuItem(
+                            value: false, child: Text('Descending')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) onOrderChanged(v);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 8),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.shuffle, size: 18),
-            label: const Text('Shuffle'),
-            onPressed: onShuffle,
-          ),
-          const Spacer(),
-          Text('Sort by: ', style: Theme.of(context).textTheme.bodySmall),
-          DropdownButton<String>(
-            value: selectedSort,
-            isDense: true,
-            underline: const SizedBox.shrink(),
-            style: Theme.of(context).textTheme.bodySmall,
-            items: sortOptions
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) onSortChanged(v);
-            },
-          ),
-          const SizedBox(width: 12),
-          Text('Order: ', style: Theme.of(context).textTheme.bodySmall),
-          DropdownButton<bool>(
-            value: ascending,
-            isDense: true,
-            underline: const SizedBox.shrink(),
-            style: Theme.of(context).textTheme.bodySmall,
-            items: const [
-              DropdownMenuItem(value: true, child: Text('Ascending')),
-              DropdownMenuItem(value: false, child: Text('Descending')),
-            ],
-            onChanged: (v) {
-              if (v != null) onOrderChanged(v);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

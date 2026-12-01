@@ -25,12 +25,12 @@ class FoldersView extends StatefulWidget {
 
 class _FoldersViewState extends State<FoldersView> {
   String? _currentPath;
-  bool _isGrid = true;
   bool _showHidden = false;
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>();
+    final isGrid = settings.foldersGridView;
     final scanner = context.watch<ScannerService>();
     final roots = settings.libraryFolders;
     final colorScheme = Theme.of(context).colorScheme;
@@ -108,9 +108,9 @@ class _FoldersViewState extends State<FoldersView> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(_isGrid ? Icons.view_list : Icons.grid_view, size: 20),
-                    tooltip: _isGrid ? 'List view' : 'Grid view',
-                    onPressed: () => setState(() => _isGrid = !_isGrid),
+                    icon: Icon(isGrid ? Icons.view_list : Icons.grid_view, size: 20),
+                    tooltip: isGrid ? 'List view' : 'Grid view',
+                    onPressed: () => settings.foldersGridView = !isGrid,
                   ),
                   IconButton(
                     icon: Icon(
@@ -124,7 +124,7 @@ class _FoldersViewState extends State<FoldersView> {
               ),
             ),
             Expanded(
-              child: _isGrid
+              child: isGrid
                   ? GridView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(

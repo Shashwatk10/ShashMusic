@@ -6,11 +6,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/artist.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
-import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/artist_genre_page.dart';
@@ -37,6 +37,9 @@ class _ArtistsViewState extends State<ArtistsView> {
   @override
   void initState() {
     super.initState();
+    final settings = context.read<SettingsService>();
+    _sortBy = settings.getTabSort('artists', 'A to Z');
+    _ascending = settings.getTabAscending('artists');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
@@ -92,10 +95,11 @@ class _ArtistsViewState extends State<ArtistsView> {
     final tracks = await context.read<LibraryService>().getTracks();
     if (tracks.isEmpty || !mounted) return;
     final playback = context.read<PlaybackService>();
-    final queue = context.read<QueueService>();
-    if (shuffle) queue.shuffleMode = ShuffleMode.on;
-    await playback.playAll(tracks);
-    if (shuffle) queue.shuffle();
+    if (shuffle) {
+      await playback.playShuffled(tracks);
+    } else {
+      await playback.playAll(tracks);
+    }
   }
 
   @override
@@ -113,8 +117,14 @@ class _ArtistsViewState extends State<ArtistsView> {
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
               onShuffle: () => _playAll(shuffle: true),
-              onSortChanged: (v) => setState(() => _sortBy = v),
-              onOrderChanged: (asc) => setState(() => _ascending = asc),
+              onSortChanged: (v) {
+                context.read<SettingsService>().setTabSort('artists', v);
+                setState(() => _sortBy = v);
+              },
+              onOrderChanged: (asc) {
+                context.read<SettingsService>().setTabAscending('artists', asc);
+                setState(() => _ascending = asc);
+              },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
             Expanded(
@@ -137,17 +147,20 @@ class _ArtistsViewState extends State<ArtistsView> {
                           itemCount: visible.length,
                           itemBuilder: (ctx, i) {
                             final artist = visible[i];
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ArtistGenrePage.artist(
-                                    artistName: artist.name,
-                                    artistId: artist.id,
-                                    imagePath: artist.imagePath,
+                            return Builder(
+                              builder: (cardCtx) => InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => Navigator.of(context).push(
+                                  AppMotion.containerTransformRoute<void>(
+                                    context,
+                                    sourceRect: AppMotion.globalBoundsOf(cardCtx),
+                                    builder: (_) => ArtistGenrePage.artist(
+                                      artistName: artist.name,
+                                      artistId: artist.id,
+                                      imagePath: artist.imagePath,
+                                    ),
                                   ),
                                 ),
-                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -182,6 +195,7 @@ class _ArtistsViewState extends State<ArtistsView> {
                                   ),
                                 ],
                               ),
+                            ),
                             );
                           },
                         ),

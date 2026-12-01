@@ -17,6 +17,7 @@ import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/now_playing/lyrics_panel.dart';
 import 'package:shash_music/ui/now_playing/lyrics_view.dart';
 import 'package:shash_music/ui/now_playing/now_playing_background.dart';
@@ -71,6 +72,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   final Map<String, double> _perTrackOffset = {};
 
   @override
+  void initState() {
+    super.initState();
+    final savedMode = context.read<SettingsService>().nowPlayingBgMode;
+    _bgMode = NowPlayingBgMode.values.firstWhere(
+      (m) => m.name == savedMode,
+      orElse: () => NowPlayingBgMode.fluid,
+    );
+  }
+
+  @override
   void dispose() {
     if (_isFullscreen) {
       windowManager.setFullScreen(false);
@@ -108,6 +119,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (nextMode == NowPlayingBgMode.image && _userBgImage == null) {
       final picked = await PlatformBridge.instance.pickAudioFile();
       if (picked != null && mounted) {
+        context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
         setState(() {
           _userBgImage = picked;
           _bgMode = nextMode;
@@ -115,6 +127,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         return;
       }
     }
+    context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
     setState(() => _bgMode = nextMode);
   }
 
@@ -145,7 +158,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
-        const SingleActivator(LogicalKeyboardKey.space): playback.togglePlayPause,
       },
       child: Focus(
         autofocus: true,
@@ -172,17 +184,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Bounded lyrics area
+                            // Bounded lyrics area — isolated from full-screen rebuilds
                             Expanded(
                               child: showLyrics
-                                  ? LyricsView(
-                                      lyrics: _lyrics,
-                                      position: playback.position,
-                                      offset: Duration(
-                                        milliseconds:
-                                            (offsetSeconds * 1000).round(),
+                                  ? RepaintBoundary(
+                                      child: ValueListenableBuilder<Duration>(
+                                        valueListenable:
+                                            playback.positionNotifier,
+                                        builder: (_, pos, _) => LyricsView(
+                                          lyrics: _lyrics,
+                                          position: pos,
+                                          offset: Duration(
+                                            milliseconds:
+                                                (offsetSeconds * 1000).round(),
+                                          ),
+                                          onSeek: playback.seekTo,
+                                        ),
                                       ),
-                                      onSeek: playback.seekTo,
                                     )
                                   : const SizedBox.shrink(),
                             ),
@@ -220,17 +238,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             const SizedBox(height: 20),
 
                             // Shared WaveSeekBar
-                            WaveSeekBar(
-                              position: playback.position,
-                              duration: playback.duration,
-                              isPlaying: playback.isPlaying,
-                              onSeek: playback.seekTo,
-                              activeColor: Colors.white,
-                              inactiveColor: Colors.white.withValues(alpha: 0.28),
-                              textStyle: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                            RepaintBoundary(
+                              child: ValueListenableBuilder<Duration>(
+                                valueListenable: playback.positionNotifier,
+                                builder: (_, pos, _) => WaveSeekBar(
+                                  position: pos,
+                                  duration: playback.duration,
+                                  isPlaying: playback.isPlaying,
+                                  onSeek: playback.seekTo,
+                                  activeColor: Colors.white,
+                                  inactiveColor:
+                                      Colors.white.withValues(alpha: 0.28),
+                                  textStyle: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -377,12 +403,6 @@ class _TrackHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metaParts = <String>[
-      track.artist,
-      if (track.album != null && track.album!.isNotEmpty) track.album!,
-      if (track.year != null && track.year! > 0) '${track.year}',
-    ];
-
     final formatParts = <String>[
       if (track.codec != null && track.codec!.isNotEmpty)
         track.codec!.toUpperCase(),
@@ -422,6 +442,8 @@ class _TrackHeader extends StatelessWidget {
                   ? Image.file(
                       File(track.coverPath!),
                       fit: BoxFit.cover,
+                      cacheWidth: 500,
+                      gaplessPlayback: true,
                       errorBuilder: (_, _, _) => _coverPlaceholder(),
                     )
                   : _coverPlaceholder(),
@@ -447,14 +469,33 @@ class _TrackHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  metaParts.join(' • '),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ArtistLinks(
+                      artists: track.artist,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (track.album != null && track.album!.isNotEmpty)
+                      Text(
+                        ' • ${track.album!}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 15,
+                        ),
+                      ),
+                    if (track.year != null && track.year! > 0)
+                      Text(
+                        ' • ${track.year}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 15,
+                        ),
+                      ),
+                  ],
                 ),
                 if (formatParts.isNotEmpty) ...[
                   const SizedBox(height: 4),

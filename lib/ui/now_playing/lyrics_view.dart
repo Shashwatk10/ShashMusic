@@ -88,26 +88,62 @@ class _LyricsViewState extends State<LyricsView> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsService>();
+    if (!settings.lyricsEnabled) {
+      return const SizedBox.shrink();
+    }
+
     final lyrics = widget.lyrics;
     if (lyrics == null || lyrics.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    final fontFamily =
+        settings.lyricsFontFamily == 'Default' ? null : settings.lyricsFontFamily;
+    final textColor = Color(settings.lyricsTextColor);
+    final borderColor = Color(settings.lyricsBorderColor);
+    final textAlign = switch (settings.lyricsAlignment) {
+      'center' => TextAlign.center,
+      'end' => TextAlign.end,
+      _ => TextAlign.start,
+    };
+    final crossAlign = switch (settings.lyricsAlignment) {
+      'center' => CrossAxisAlignment.center,
+      'end' => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.start,
+    };
+    final wrapAlign = switch (settings.lyricsAlignment) {
+      'center' => WrapAlignment.center,
+      'end' => WrapAlignment.end,
+      _ => WrapAlignment.start,
+    };
+    final shadows = borderColor != textColor
+        ? [
+            Shadow(
+              color: borderColor.withValues(alpha: 0.7),
+              blurRadius: 3,
+            ),
+          ]
+        : null;
+
     if (!lyrics.isTimed) {
       return SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: crossAlign,
           children: [
             for (final line in lyrics.lines)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(
                   line.text,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
+                  textAlign: textAlign,
+                  style: TextStyle(
+                    color: textColor,
+                    fontFamily: fontFamily,
+                    fontSize: settings.lyricsFontSizeMin.clamp(12, 48),
                     height: 1.45,
+                    shadows: shadows,
                   ),
                 ),
               ),
@@ -117,7 +153,9 @@ class _LyricsViewState extends State<LyricsView> {
     }
 
     final effectivePos = widget.position + widget.offset;
-    final animationsEnabled = context.watch<SettingsService>().enableAnimations;
+    final animationsEnabled = settings.enableAnimations;
+    final minSize = settings.lyricsFontSizeMin;
+    final maxSize = settings.lyricsFontSizeMax;
 
     return ShaderMask(
       shaderCallback: (bounds) => const LinearGradient(
@@ -161,20 +199,26 @@ class _LyricsViewState extends State<LyricsView> {
                     : Duration.zero,
                 curve: AppMotion.decelerate,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: opacity),
+                  color: textColor.withValues(alpha: opacity),
+                  fontFamily: fontFamily,
                   fontSize: isActive
-                      ? (line.isBackground ? 32 : 44)
-                      : (line.isBackground ? 20 : 24),
+                      ? (line.isBackground ? maxSize * 0.72 : maxSize)
+                      : (line.isBackground ? minSize * 0.85 : minSize),
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                   height: 1.25,
+                  shadows: shadows,
                 ),
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: blurSigma,
-                    sigmaY: blurSigma,
-                  ),
-                  child: _buildLineContent(line, isActive, effectivePos),
-                ),
+                child: blurSigma <= 0.1
+                    ? _buildLineContent(
+                        line, isActive, effectivePos, textAlign, wrapAlign, textColor)
+                    : ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: blurSigma,
+                          sigmaY: blurSigma,
+                        ),
+                        child: _buildLineContent(
+                            line, isActive, effectivePos, textAlign, wrapAlign, textColor),
+                      ),
               ),
             ),
           );
@@ -187,20 +231,27 @@ class _LyricsViewState extends State<LyricsView> {
     LyricLine line,
     bool isActive,
     Duration effectivePos,
+    TextAlign textAlign,
+    WrapAlignment wrapAlign,
+    Color textColor,
   ) {
     if (!isActive || line.words.isEmpty) {
-      return Text(line.text.isEmpty ? '♪' : line.text);
+      return Text(
+        line.text.isEmpty ? '♪' : line.text,
+        textAlign: textAlign,
+      );
     }
 
     return Wrap(
+      alignment: wrapAlign,
       children: [
         for (final word in line.words)
           Text(
             word.text,
             style: TextStyle(
               color: word.timestamp <= effectivePos
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.45),
+                  ? textColor
+                  : textColor.withValues(alpha: 0.45),
             ),
           ),
       ],
