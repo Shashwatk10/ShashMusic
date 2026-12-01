@@ -27,8 +27,8 @@
 ### 5. Library
 - [x] "Date added" uses file creation time (migrated), all sorts stable — *fixed and verified* (`ScannerService` uses `stat.changed`, `AppDatabase` v1->v2 migration backfills `date_added` without wiping playlists/history, stable `ORDER BY` tie-breakers, `database_test.dart`)
 - [x] File reading: missing/duplicated/changed/removed files — *fixed and verified* (case-insensitive deduplication, unchanged file skip via size+mtime+cover check, `cleanupAfterScan` removes deleted tracks & orphaned albums/artists while keeping unmounted folders, `database_test.dart`)
-- [ ] Tracks table view (`29`, `30`): fixed header, borders, flush-left covers, hover checkbox, horizontal scroll, clickable links — *not fixed*
-- [ ] Tracks grid view (`31`): toggle icon, wide cards, 4 cols @1440, sorting/clicks/checkbox/menu, view remembered — *not fixed*
+- [x] Tracks table view (`29`, `30`): fixed header, borders, flush-left covers, hover checkbox, horizontal scroll, clickable links — *fixed and verified* (`TracksView` pinned `_HeaderRow` + `ListView.builder` inside shared horizontal `SingleChildScrollView`, column/row borders, `52x52` flush-left covers, hover/selected checkbox, hover-underlined clickable Artist/Album/Genre links)
+- [x] Tracks grid view (`31`): toggle icon, wide cards, 4 cols @1440, sorting/clicks/checkbox/menu, view remembered — *fixed and verified* (`LibraryToolbar` toggle icon left of `Sort by`, `_TrackGridCard` 4 cols @1440, `settings.tracksGridView` persisted)
 
 ### 6. Look and Layout
 - [ ] Scrolled header shade on all 5 library tabs (independent scroll state) — *not fixed*

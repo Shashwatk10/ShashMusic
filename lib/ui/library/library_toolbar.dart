@@ -14,6 +14,7 @@ class LibraryToolbar extends StatelessWidget {
     required this.onShuffle,
     required this.onSortChanged,
     required this.onOrderChanged,
+    this.leadingSortWidget,
   });
 
   final List<String> sortOptions;
@@ -23,6 +24,7 @@ class LibraryToolbar extends StatelessWidget {
   final VoidCallback onShuffle;
   final ValueChanged<String> onSortChanged;
   final ValueChanged<bool> onOrderChanged;
+  final Widget? leadingSortWidget;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +58,10 @@ class LibraryToolbar extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (leadingSortWidget != null) ...[
+                      leadingSortWidget!,
+                      const SizedBox(width: 8),
+                    ],
                     Text('Sort by: ',
                         style: Theme.of(context).textTheme.bodySmall),
                     DropdownButton<String>(
