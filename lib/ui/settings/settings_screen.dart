@@ -48,11 +48,15 @@ class SettingsScreen extends StatelessWidget {
           SliverAppBar.large(
             title: const Text('Settings'),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.info_outline),
-                tooltip: 'About',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AboutPage()),
+              Padding(
+                padding: const EdgeInsets.only(right: 44),
+                child: Center(
+                  child: _PhysicalInfoButton(
+                    tooltip: 'About',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const AboutPage()),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -859,6 +863,102 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhysicalInfoButton extends StatefulWidget {
+  const _PhysicalInfoButton({
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  State<_PhysicalInfoButton> createState() => _PhysicalInfoButtonState();
+}
+
+class _PhysicalInfoButtonState extends State<_PhysicalInfoButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final base = cs.surfaceContainerHigh;
+    final topColor = Color.lerp(
+      base,
+      Colors.white,
+      _pressed ? 0.04 : (_hovered ? 0.16 : 0.09),
+    )!;
+    final bottomColor = Color.lerp(
+      base,
+      Colors.black,
+      _pressed ? 0.14 : (_hovered ? 0.04 : 0.10),
+    )!;
+
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() {
+          _hovered = false;
+          _pressed = false;
+        }),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) {
+            setState(() => _pressed = false);
+            widget.onPressed();
+          },
+          onTapCancel: () => setState(() => _pressed = false),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOutCubic,
+            width: 44,
+            height: 44,
+            transform: Matrix4.translationValues(0, _pressed ? 2.0 : 0.0, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [topColor, bottomColor],
+              ),
+              border: Border.all(
+                color: Colors.white.withValues(
+                  alpha: _pressed ? 0.08 : (_hovered ? 0.28 : 0.16),
+                ),
+                width: 1,
+              ),
+              boxShadow: _pressed
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.38),
+                        blurRadius: _hovered ? 10 : 7,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+            ),
+            child: Icon(
+              Icons.info_outline,
+              size: 20,
+              color: cs.onSurface.withValues(alpha: _hovered ? 1.0 : 0.88),
+            ),
           ),
         ),
       ),
