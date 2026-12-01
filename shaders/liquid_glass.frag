@@ -62,15 +62,15 @@ void main() {
 
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, 1.35);             // richer colour through the glass
-  col = mix(col, vec3(1.0), 0.09);           // light tint
-  col *= mix(1.0, 0.72, smoothstep(0.35, 0.8, l)); // keep white text readable
+  col = mix(col, vec3(1.0), 0.16);           // lighter glass tint for dark UI
+  col *= mix(1.0, 0.80, smoothstep(0.45, 0.85, l)); // keep white text readable
 
   // Specular rim, lit from top-left with a weaker bounce bottom-right.
-  float rim = smoothstep(-2.2, -0.4, d);
+  float rim = smoothstep(-2.4, -0.4, d);
   float facing = dot(n, normalize(vec2(-0.55, -0.83)));
   float light = pow(max(facing, 0.0), 3.0) + 0.55 * pow(max(-facing, 0.0), 3.0);
-  col += rim * (0.12 + 0.65 * light);
-  col += e * e * 0.10 * light;               // inner glow
+  col += rim * (0.16 + 0.68 * light);
+  col += e * e * 0.12 * light;               // inner glow
 
   float alpha = 1.0 - smoothstep(-1.0, 0.0, d);
   fragColor = vec4(col * alpha, alpha);

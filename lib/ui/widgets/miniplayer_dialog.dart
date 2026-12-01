@@ -52,7 +52,9 @@ class MiniplayerDialog {
     }
 
     isOpen.value = true;
+    var pushed = false;
     try {
+      pushed = true;
       await Navigator.of(context).push<void>(
         PageRouteBuilder<void>(
           opaque: false,
@@ -70,8 +72,10 @@ class MiniplayerDialog {
       );
     } finally {
       isOpen.value = false;
-      shader?.dispose();
-      snapshot?.dispose();
+      if (!pushed) {
+        shader?.dispose();
+        snapshot?.dispose();
+      }
     }
   }
 }
@@ -144,6 +148,12 @@ class _LiquidGlassOverlayState extends State<_LiquidGlassOverlay>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _springController.dispose();
+    final shader = widget.shader;
+    final snapshot = widget.snapshot;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      shader?.dispose();
+      snapshot?.dispose();
+    });
     super.dispose();
   }
 
@@ -193,7 +203,7 @@ class _LiquidGlassOverlayState extends State<_LiquidGlassOverlay>
                                   ),
                                 ),
                                 Container(
-                                  color: Colors.black.withValues(alpha: 0.34),
+                                  color: Colors.black.withValues(alpha: 0.18),
                                 ),
                               ],
                             )
@@ -203,7 +213,7 @@ class _LiquidGlassOverlayState extends State<_LiquidGlassOverlay>
                                 sigmaY: 16.0 * fade,
                               ),
                               child: Container(
-                                color: Colors.black.withValues(alpha: 0.45),
+                                color: Colors.black.withValues(alpha: 0.28),
                               ),
                             ),
                     ),
@@ -285,6 +295,7 @@ class _LiquidGlassPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // Uniforms: uSize(0,1), uCentre(2,3), uHalf(4,5), uRadius(6), uScale(7), uBg(sampler 0)
+    // FlutterFragCoord().xy is already in logical pixels, so uScale must be 1.0.
     shader
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)
@@ -293,7 +304,7 @@ class _LiquidGlassPainter extends CustomPainter {
       ..setFloat(4, cardSize.width * 0.5)
       ..setFloat(5, cardSize.height * 0.5)
       ..setFloat(6, radius)
-      ..setFloat(7, dpr)
+      ..setFloat(7, 1.0)
       ..setImageSampler(0, snapshot);
 
     canvas.drawRect(
