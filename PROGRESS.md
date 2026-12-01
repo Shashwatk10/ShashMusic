@@ -1,10 +1,10 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 1 (Smoothness) complete on branch `v1.0`
+## Status: Section 2 (Fluid background) complete on branch `v1.0`
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
-- [ ] **2. Fluid background** — *not started*
+- [x] **2. Fluid background** — *fixed and verified (shader compiles & builds cleanly; visual comparison on real covers needs manual check)*: replaced `shaders/fluid_bg.frag` with `reference/fluid/fluid_bg_reference.frag` (soft wide low-contrast colour fields, left/bottom darkening for lyrics & controls, `0.42` luminance limit, 255-level dither), continuous `uTime`, Dart-side 750ms `Color.lerp` crossfades for `uC0..uC3`.
 - [ ] **3. Bugs (pitch, lyrics cache, online lyrics default, floating window, tracks checkbox)** — *not started*
 - [ ] **4. Hover and click feedback** — *not started*
 - [ ] **5. Header, navigation, tags** — *not started*

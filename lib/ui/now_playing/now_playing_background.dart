@@ -65,7 +65,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     windowManager.addListener(this);
     _mixController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 750),
       value: 1.0,
     );
     _ticker = createTicker(_onTick)..start();
@@ -215,21 +215,17 @@ class _FluidShaderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
     var idx = 0;
     shader.setFloat(idx++, size.width);
     shader.setFloat(idx++, size.height);
     shader.setFloat(idx++, time);
-    shader.setFloat(idx++, mix);
 
-    for (final c in curr) {
+    for (var i = 0; i < 4; i++) {
+      final c = Color.lerp(prev[i], curr[i], mix) ?? curr[i];
       shader.setFloat(idx++, c.r);
       shader.setFloat(idx++, c.g);
       shader.setFloat(idx++, c.b);
-    }
-    for (final p in prev) {
-      shader.setFloat(idx++, p.r);
-      shader.setFloat(idx++, p.g);
-      shader.setFloat(idx++, p.b);
     }
 
     canvas.drawRect(

@@ -1,109 +1,62 @@
-// SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Shashwat Kushwaha
-
+#version 460 core
 #include <flutter/runtime_effect.glsl>
+precision highp float;
 
+// Uniform float order: size(0,1) time(2) c0(3-5) c1(6-8) c2(9-11) c3(12-14). Colours are 0..1 RGB.
 uniform vec2 uSize;
-uniform float uTime;
-uniform float uMix;
-
-// Current palette (5 colors, RGB 0..1)
-uniform vec3 uC0;
+uniform float uTime;   // seconds
+uniform vec3 uC0;      // darkest / base
 uniform vec3 uC1;
 uniform vec3 uC2;
 uniform vec3 uC3;
-uniform vec3 uC4;
-
-// Previous palette for smooth ~800ms cross-fade without black flash
-uniform vec3 uP0;
-uniform vec3 uP1;
-uniform vec3 uP2;
-uniform vec3 uP3;
-uniform vec3 uP4;
 
 out vec4 fragColor;
 
-// Smooth 2D value noise
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Fractional Brownian Motion (3 octaves for soft organic warp)
-float fbm(vec2 p) {
-  float v = 0.0;
-  float amp = 0.5;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 3; i++) {
-    v += amp * noise(p);
-    p = rot * p * 1.9;
-    amp *= 0.5;
-  }
-  return v;
+// Keep bright covers dim enough for white text.
+vec3 limit(vec3 c) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return c * min(1.0, 0.42 / max(l, 0.001));
+}
+
+float blob(vec2 p, vec2 centre, float radius) {
+  vec2 d = p - centre;
+  return exp(-dot(d, d) / (radius * radius));
 }
 
 void main() {
-  vec2 uv = FlutterFragCoord().xy / max(uSize, vec2(1.0));
-  float aspect = uSize.x / max(uSize.y, 1.0);
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  vec2 uv = FlutterFragCoord().xy / uSize;
+  float aspect = uSize.x / uSize.y;
+  vec2 p = vec2(uv.x * aspect, uv.y);
+  float t = uTime * 0.16;
 
-  // Tunable slow viscous organic motion
-  float t = uTime * 0.085;
+  // Two gentle low-frequency warps give the liquid motion without visible shapes.
+  vec2 q = vec2(noise(p * 1.1 + vec2(t, 0.0)), noise(p * 1.1 + vec2(5.2, -t))) - 0.5;
+  vec2 r = vec2(noise((p + q) * 1.5 + vec2(-t * 0.7, 3.1)), noise((p + q) * 1.5 + vec2(8.3, t * 0.9))) - 0.5;
+  vec2 w = p + q * 0.55 + r * 0.35;
 
-  // Deeper domain-warped coordinates for viscous fluid ribbons
-  vec2 q = vec2(
-    fbm(p * 1.45 + vec2(t * 0.75, -t * 0.45)),
-    fbm(p * 1.45 + vec2(-t * 0.55, t * 0.65) + vec2(5.2, 1.3))
-  );
-  vec2 r = vec2(
-    fbm(p * 1.25 + 2.2 * q + vec2(1.7, 9.2) + t * 0.35),
-    fbm(p * 1.25 + 2.2 * q + vec2(8.3, 2.8) - t * 0.30)
-  );
+  vec2 a = vec2(aspect * (0.78 + 0.16 * sin(t * 1.3)), 0.28 + 0.22 * cos(t * 1.1));
+  vec2 b = vec2(aspect * (0.55 + 0.25 * cos(t * 0.9 + 2.0)), 0.80 + 0.18 * sin(t * 1.4));
+  vec2 c = vec2(aspect * (0.18 + 0.14 * sin(t * 0.8 + 4.0)), 0.35 + 0.25 * sin(t * 1.0 + 1.0));
 
-  // Blend previous and current palettes smoothly
-  vec3 c0 = mix(uP0, uC0, uMix);
-  vec3 c1 = mix(uP1, uC1, uMix);
-  vec3 c2 = mix(uP2, uC2, uMix);
-  vec3 c3 = mix(uP3, uC3, uMix);
-  vec3 c4 = mix(uP4, uC4, uMix);
+  vec3 col = limit(uC0);
+  col = mix(col, limit(uC1), blob(w, a, 0.75));
+  col = mix(col, limit(uC2), blob(w, b, 0.60) * 0.85);
+  col = mix(col, limit(uC3), blob(w, c, 0.50) * 0.70);
 
-  // Boost contrast between deep base and vibrant organic lobes
-  vec3 base = c0 * 0.58;
-  float w1 = smoothstep(0.32, 0.70, fbm(p * 1.05 + r));
-  float w2 = smoothstep(0.34, 0.72, q.x);
-  float w3 = smoothstep(0.34, 0.72, q.y);
-  float w4 = smoothstep(0.36, 0.78, length(r - vec2(0.5)) * 1.35);
+  // Darker behind lyrics (left) and behind the controls (bottom).
+  col *= mix(0.42, 1.0, smoothstep(0.05, 0.85, uv.x));
+  col *= mix(1.0, 0.55, smoothstep(0.55, 1.0, uv.y));
 
-  vec3 col = mix(base, c1, w1 * 0.92);
-  col = mix(col, c2, w2 * 0.85);
-  col = mix(col, c3, w3 * 0.78);
-  col = mix(col, c4, w4 * 0.65);
-
-  // Subtle dark vignette so white text & controls remain crisp and readable
-  float vig = smoothstep(1.38, 0.22, length(p));
-  col *= mix(0.54, 1.0, vig);
-
-  // Clamp peak luminance so bright/white covers never wash out white UI text
-  float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  if (lum > 0.44) {
-    col *= 0.44 / lum;
-  }
-
-  // Interleaved gradient noise dithering to eliminate 8-bit banding
-  float dither = fract(52.9829189 * fract(dot(FlutterFragCoord().xy, vec2(0.06711056, 0.00583715))));
-  col += (dither - 0.5) / 255.0;
-
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  // Dither against banding.
+  col += (hash(FlutterFragCoord().xy) - 0.5) / 255.0;
+  fragColor = vec4(col, 1.0);
 }
