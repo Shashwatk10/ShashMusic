@@ -34,7 +34,7 @@ class NowPlayingBackground extends StatefulWidget {
 
 class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  ui.FragmentProgram? _program;
+  ui.FragmentShader? _shader;
   late final Ticker _ticker;
   late final AnimationController _mixController;
 
@@ -64,7 +64,9 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       final program =
           await ui.FragmentProgram.fromAsset('shaders/fluid_bg.frag');
       if (mounted) {
-        setState(() => _program = program);
+        setState(() {
+          _shader = program.fragmentShader();
+        });
       }
     } catch (_) {
       // Fallback to gradient if shader fails to load in tests/software renderer.
@@ -118,6 +120,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _mixController.dispose();
+    _shader?.dispose();
     super.dispose();
   }
 
@@ -138,7 +141,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       );
     }
 
-    if (widget.mode == NowPlayingBgMode.gradient || _program == null) {
+    if (widget.mode == NowPlayingBgMode.gradient || _shader == null) {
       final top = Color.lerp(_currPalette[1], Colors.black, 0.45)!;
       final bottom = Color.lerp(_currPalette[0], Colors.black, 0.25)!;
       return AnimatedContainer(
@@ -159,7 +162,7 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       builder: (context, _) {
         return CustomPaint(
           painter: _FluidShaderPainter(
-            program: _program!,
+            shader: _shader!,
             time: _timeSeconds,
             mix: Curves.easeInOut.transform(_mixController.value),
             curr: _currPalette,
@@ -174,14 +177,14 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
 
 class _FluidShaderPainter extends CustomPainter {
   _FluidShaderPainter({
-    required this.program,
+    required this.shader,
     required this.time,
     required this.mix,
     required this.curr,
     required this.prev,
   });
 
-  final ui.FragmentProgram program;
+  final ui.FragmentShader shader;
   final double time;
   final double mix;
   final List<Color> curr;
@@ -189,7 +192,6 @@ class _FluidShaderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final shader = program.fragmentShader();
     var idx = 0;
     shader.setFloat(idx++, size.width);
     shader.setFloat(idx++, size.height);

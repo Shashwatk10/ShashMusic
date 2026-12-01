@@ -3,14 +3,24 @@
 
 import 'dart:io';
 
-/// Lightweight local file logger that appends errors to `%LOCALAPPDATA%\ShashMusic\shash_music.log`.
+/// Crash-safe local file logger that flushes immediately to
+/// `%LOCALAPPDATA%\ShashMusic\shash_music.log`.
 class AppLogger {
   AppLogger._();
 
   static File? _logFile;
+  static const int _maxLogBytes = 5 * 1024 * 1024; // 5 MB
 
   static void initialize(String logPath) {
-    _logFile = File(logPath);
+    final file = File(logPath);
+    try {
+      if (file.existsSync() && file.lengthSync() > _maxLogBytes) {
+        final prev = File('$logPath.prev');
+        if (prev.existsSync()) prev.deleteSync();
+        file.renameSync(prev.path);
+      }
+    } catch (_) {}
+    _logFile = file;
   }
 
   static void log(String message, [Object? error, StackTrace? stack]) {

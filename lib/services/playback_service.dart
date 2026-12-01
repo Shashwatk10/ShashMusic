@@ -40,10 +40,16 @@ class PlaybackService extends ChangeNotifier {
       notifyListeners();
     });
     _positionSub = _audio.positionStream.listen((pos) {
+      if (_disposed) return;
       _position = pos;
-      if (_settings?.showTaskbarProgress == true && _duration.inMilliseconds > 0) {
-        final progress = (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
-        windowManager.setProgressBar(progress);
+      final now = DateTime.now();
+      if (_settings?.showTaskbarProgress == true &&
+          _duration.inMilliseconds > 0 &&
+          now.difference(_lastTaskbarUpdate).inMilliseconds >= 500) {
+        _lastTaskbarUpdate = now;
+        final progress =
+            (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
+        windowManager.setProgressBar(progress).catchError((_) {});
       }
       notifyListeners();
     });
@@ -69,6 +75,8 @@ class PlaybackService extends ChangeNotifier {
   double _volume = 1.0;
   Timer? _sleepTimer;
   DateTime? _sleepEnd;
+  bool _disposed = false;
+  DateTime _lastTaskbarUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   Duration? get sleepTimerRemaining {
     if (_sleepEnd == null) return null;
@@ -253,6 +261,8 @@ class PlaybackService extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _sleepTimer?.cancel();
     _completionSub.cancel();
     _playingSub.cancel();

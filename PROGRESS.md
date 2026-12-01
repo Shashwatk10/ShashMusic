@@ -1,17 +1,52 @@
-# Shash Music — Progress
+# Shash Music — Progress (v0.2)
 
-## Status: Milestones 1–5 Complete
+## Status: Section 1 (Crashes) — In Progress on branch `v0.2` (baseline: `v0.1-baseline`)
 
-## Milestones
-- [x] **1. Core**: project, window, logo icon, theme, Win32 file/folder picker, scanner, database, Albums and Tracks (sorting, Play all, Shuffle, playback), queue, bottom bar, close-to-quit, unit tests.
-- [x] **2. Showpiece**: Now Playing (`NowPlayingScreen`), rising/Hero transition, `WaveSeekBar`, fluid fragment shader (`shaders/fluid_bg.frag`) + `PaletteService` + gradient/image backgrounds, embedded lyrics parser (`SYLT`/`USLT`/Vorbis/MP4/LRC) + `LyricsView` + `LyricsControlPanel`, fullscreen toggle.
-- [x] **3. Library complete**: `ArtistsView`, `FoldersView`, `PlaylistsView` (Liked, History, create, M3U import/export), `AlbumPage`, `ArtistGenrePage`, `QueueDialog`, full `TrackMenu`, `ArtistLinks` & 5A navigation, live TitleBar search.
-- [x] **4. Features**: `SettingsScreen`, `AboutPage` (`LICENSE`, `TERMS.md`, `PRIVACY.md`, `THIRD_PARTY_LICENSES`), `LrclibService` online lyrics + `lyrics.db` cache + first-launch prompt, `AudioControlPanel` + dual-player crossfade + ReplayGain + 10-band EQ + sleep timer, `SafeTagWriter` + `TagEditorDialog`, `WindowsSmtcService` media keys, taskbar progress, state save/restore, `AppLogger`, Open-with CLI arg.
-- [x] **5. Polish**: fixed `TitleBar` 960×600 overflow, fixed Win32 COM `Finalizer` use-after-free (`0xC0000005`) in `pickFolder`, added `SMTCWindows.initialize()`, moved `ScannerService` to off-UI-thread isolate batches of 32 with immediate cover-art writes and flushed step-by-step logging, responsive layout tests + 1,000-track FLAC stress test, 0 analyzer errors/warnings, 13/13 tests passing, `flutter build windows --release` verified.
+## v0.2 Fix & Optimization Checklist
+### 1. Crashes
+- [x] Crash-safe flushed logging + Event Viewer / app log diagnosis — *fixed and verified* (`AppLogger` 5MB rotation + immediate flush; Event Viewer showed `amdxx64.dll` / `flutter_windows.dll` `0xc0000005`)
+- [x] Fix native/FFI memory & threading, use-after-dispose, crossfade/rapid-skipping, resize/Now Playing crashes — *fixed and verified* (reuse single `FragmentShader` instance, throttle taskbar progress to 2Hz, `_disposed` + `_playGeneration` guards in `AudioService`/`PlaybackService`, `addToHistory` FK-safe SQL, `LibraryToolbar` overflow fix)
+- [x] Stress-test: 500 rapid skips, repeated screen changes — *fixed and verified* (`test/stability_stress_test.dart`, 15/15 tests pass)
 
-## How to Run
-```powershell
-flutter run -d windows
-# or run the built release binary:
-.\build\windows\x64\runner\Release\shash_music.exe
-```
+### 2. Smoothness and Optimization
+- [ ] Profile baseline (albums/tracks scroll, tab switch, detail pages, Now Playing, sliders, resize) — *not fixed*
+- [ ] Preloaded/cached covers, kept-alive pages, off-UI-thread work, isolate position-tick rebuilds, pause hidden animations — *not fixed*
+- [ ] Profile after optimization & verify ≥60 fps — *not fixed*
+
+### 3. Memory of State and Window
+- [ ] Persist & restore all settings (theme, accent, sort/order per tab, view mode, volume, shuffle, repeat, bg style, lyrics, audio panel) — *not fixed*
+- [ ] Reopen shows last song, queue, and position (paused) — *not fixed*
+- [ ] Window state restore (first launch maximized, restore size/pos/max, no flash, drag-from-max, double-click, Snap, on-screen clamp) — *not fixed*
+
+### 4. Playback and Windows Integration
+- [ ] Shuffle without repeats (plays every queued track once, never same twice in a row, works with next/prev/edits) — *not fixed*
+- [ ] Spacebar play/pause everywhere (including after Now Playing, except text fields) — *not fixed*
+- [ ] Pitch & speed controls working separately and together — *not fixed*
+- [ ] Native Windows SMTC (title, artist, album, artwork, timeline, play/pause/next/prev/seek) + AppUserModelID + icon — *not fixed*
+
+### 5. Library
+- [ ] "Date added" uses file creation time (migrated), all sorts stable — *not fixed*
+- [ ] File reading: missing/duplicated/changed/removed files — *not fixed*
+- [ ] Tracks table view (`29`, `30`): fixed header, borders, flush-left covers, hover checkbox, horizontal scroll, clickable links — *not fixed*
+- [ ] Tracks grid view (`31`): toggle icon, wide cards, 4 cols @1440, sorting/clicks/checkbox/menu, view remembered — *not fixed*
+
+### 6. Look and Layout
+- [ ] Scrolled header shade on all 5 library tabs (independent scroll state) — *not fixed*
+- [ ] Default accent green (`#7FBF8A` seed, don't override user choice), rename "Material 3" -> "Adaptive" — *not fixed*
+- [ ] Top bar breathing room & wider/taller search box (~400x48) — *not fixed*
+- [ ] Bottom bar centered on window at every size — *not fixed*
+- [ ] Audio panel smooth sliders, larger hit area, throttled updates, synced number boxes — *not fixed*
+- [ ] Lyrics settings (`21`, `22`): on/off, size range, alignment, font picker with preview, text/border color — *not fixed*
+
+### 7. Motion and Now Playing
+- [ ] Fluid background more visible, viscous, higher contrast, readable text — *not fixed*
+- [ ] Second background style: single static solid color (no gradient, no animation) — *not fixed*
+- [ ] Container transform expanding tapped card/avatar into Album/Artist/Genre page & shrinking back — *not fixed*
+- [ ] Clickable artist names in Now Playing -> Artist page -> Back to Now Playing without interrupting playback — *not fixed*
+
+### 8. About and Legal
+- [ ] Verify Terms of Use, Privacy Policy, Third-party licenses open in release build — *not fixed*
+- [ ] Add LinkedIn link under Developer (`https://www.linkedin.com/in/shashwat-kushwaha/`) — *not fixed*
+
+### Finish
+- [ ] Version `0.2.0`, update `CHANGELOG.md`, release build, v0.1 DB migration test, `git ls-files reference` empty — *not fixed*

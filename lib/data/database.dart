@@ -487,8 +487,9 @@ class AppDatabase {
 
   void addToHistory(int trackId) {
     _db.execute(
-      'INSERT INTO play_history (track_id, played_at) VALUES (?, ?)',
-      [trackId, DateTime.now().millisecondsSinceEpoch],
+      '''INSERT INTO play_history (track_id, played_at)
+         SELECT id, ? FROM tracks WHERE id = ?''',
+      [DateTime.now().millisecondsSinceEpoch, trackId],
     );
   }
 

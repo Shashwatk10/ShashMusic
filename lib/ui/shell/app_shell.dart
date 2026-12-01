@@ -87,6 +87,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
     final playback = context.read<PlaybackService>();
     playback.saveState();
     await playback.pause();
+    await windowManager.setProgressBar(-1).catchError((_) {});
     await windowManager.destroy();
   }
 

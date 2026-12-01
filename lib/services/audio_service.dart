@@ -27,6 +27,8 @@ class AudioService {
   bool _crossfadeEnabled = false;
   int _crossfadeSeconds = 4;
   Timer? _fadeTimer;
+  bool _disposed = false;
+  int _playGeneration = 0;
 
   // ── Streams ───────────────────────────────────────────────────────────
   Stream<Duration> get positionStream =>
@@ -52,22 +54,33 @@ class AudioService {
   // ── Controls ──────────────────────────────────────────────────────────
   Future<void> play(String filePath) async {
     _fadeTimer?.cancel();
-    if (isTestMode) return;
+    _fadeTimer = null;
+    final gen = ++_playGeneration;
+    if (isTestMode || _disposed) return;
+
     if (_crossfadeEnabled && player.state.playing) {
-      await _crossfadeTo(filePath);
+      await _crossfadeTo(filePath, gen);
       return;
     }
+    await _secondaryPlayer.stop();
+    if (_disposed || gen != _playGeneration) return;
     await player.open(Media(filePath));
+    if (_disposed || gen != _playGeneration) return;
     await _applyPlaybackParams(player, _effectiveVolume());
   }
 
-  Future<void> _crossfadeTo(String filePath) async {
+  Future<void> _crossfadeTo(String filePath, int gen) async {
     final outgoing = player;
     final incoming = _secondaryPlayer;
     _activeIndex = 1 - _activeIndex;
 
     await incoming.setVolume(0);
+    if (_disposed || gen != _playGeneration) return;
     await incoming.open(Media(filePath));
+    if (_disposed || gen != _playGeneration) {
+      await outgoing.stop();
+      return;
+    }
     await _applyPlaybackParams(incoming, 0);
 
     final totalMs = (_crossfadeSeconds * 1000).clamp(500, 30000);
@@ -77,6 +90,10 @@ class AudioService {
     var step = 0;
 
     _fadeTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
+      if (_disposed || gen != _playGeneration) {
+        timer.cancel();
+        return;
+      }
       step++;
       final t = (step / steps).clamp(0.0, 1.0);
       incoming.setVolume(targetVol * t);
@@ -192,7 +209,11 @@ class AudioService {
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _playGeneration++;
     _fadeTimer?.cancel();
+    _fadeTimer = null;
     for (final p in _players) {
       await p.dispose();
     }
