@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <propkey.h>
 #include <shobjidl.h>
 #include <string>
 
@@ -155,6 +156,20 @@ bool FlutterWindow::OnCreate() {
           &flutter::StandardMethodCodec::GetInstance());
 
   HWND hwnd = GetHandle();
+  // Match the process AppUserModelID on the window so Windows SMTC and docks
+  // group the window and media session together.
+  {
+    IPropertyStore* pps = nullptr;
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(hwnd, IID_PPV_ARGS(&pps))) &&
+        pps) {
+      PROPVARIANT pv;
+      PropVariantInit(&pv);
+      pv.vt = VT_LPWSTR;
+      pv.pwszVal = const_cast<LPWSTR>(L"ShashwatKushwaha.ShashMusic");
+      pps->SetValue(PKEY_AppUserModel_ID, pv);
+      pps->Release();
+    }
+  }
   channel->SetMethodCallHandler(
       [hwnd](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
