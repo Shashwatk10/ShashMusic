@@ -35,6 +35,8 @@ class _ArtistsViewState extends State<ArtistsView>
   bool _ascending = true;
   late ScannerService _scanner;
   bool _wasScanning = false;
+  final ScrollController _scrollController = ScrollController();
+  int _loadGen = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -61,6 +63,7 @@ class _ArtistsViewState extends State<ArtistsView>
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
   }
@@ -72,11 +75,12 @@ class _ArtistsViewState extends State<ArtistsView>
   }
 
   Future<void> _load() async {
+    final gen = ++_loadGen;
     final list = await context.read<LibraryService>().getArtists();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
-      _artists = list;
-      _visible = _sorted(list);
+      _artists = List<Artist>.unmodifiable(list);
+      _visible = _sorted(_artists);
       _loading = false;
     });
   }
@@ -92,7 +96,7 @@ class _ArtistsViewState extends State<ArtistsView>
       if (cmp == 0) cmp = a.id.compareTo(b.id);
       return _ascending ? cmp : -cmp;
     });
-    return filtered;
+    return List<Artist>.unmodifiable(filtered);
   }
 
   Future<void> _addFolderAndScan() async {
@@ -135,6 +139,9 @@ class _ArtistsViewState extends State<ArtistsView>
                   _sortBy = v;
                   _visible = _sorted(_artists);
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('artists', asc);
@@ -142,6 +149,9 @@ class _ArtistsViewState extends State<ArtistsView>
                   _ascending = asc;
                   _visible = _sorted(_artists);
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
@@ -154,6 +164,7 @@ class _ArtistsViewState extends State<ArtistsView>
                           onAddFolder: _addFolderAndScan,
                         )
                       : GridView.builder(
+                          controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -165,7 +176,10 @@ class _ArtistsViewState extends State<ArtistsView>
                           itemCount: visible.length,
                           itemBuilder: (ctx, i) {
                             final artist = visible[i];
+                            final hasImage = artist.imagePath != null &&
+                                File(artist.imagePath!).existsSync();
                             return Builder(
+                              key: ValueKey(artist.id),
                               builder: (cardCtx) => InkWell(
                                 borderRadius: BorderRadius.circular(12),
                                 mouseCursor: SystemMouseCursors.click,
@@ -189,11 +203,10 @@ class _ArtistsViewState extends State<ArtistsView>
                                     backgroundColor: Theme.of(context)
                                         .colorScheme
                                         .surfaceContainerHighest,
-                                    backgroundImage: artist.imagePath != null &&
-                                            File(artist.imagePath!).existsSync()
+                                    backgroundImage: hasImage
                                         ? FileImage(File(artist.imagePath!))
                                         : null,
-                                    child: artist.imagePath == null
+                                    child: !hasImage
                                         ? Icon(
                                             Icons.person_outline,
                                             size: 44,

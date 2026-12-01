@@ -37,6 +37,7 @@ class _AlbumsViewState extends State<AlbumsView>
   bool _wasScanning = false;
   final ScrollController _scrollController = ScrollController();
   int _lastPrecacheIndex = -1;
+  int _loadGen = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -90,11 +91,12 @@ class _AlbumsViewState extends State<AlbumsView>
   }
 
   Future<void> _loadAlbums() async {
+    final gen = ++_loadGen;
     final list = await context.read<LibraryService>().getAlbums();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
-      _albums = list;
-      _visible = _sorted(list);
+      _albums = List<Album>.unmodifiable(list);
+      _visible = _sorted(_albums);
       _loading = false;
     });
   }
@@ -123,7 +125,7 @@ class _AlbumsViewState extends State<AlbumsView>
       }
       return _ascending ? cmp : -cmp;
     });
-    return list;
+    return List<Album>.unmodifiable(list);
   }
 
   Future<void> _rescan() async {
@@ -174,14 +176,22 @@ class _AlbumsViewState extends State<AlbumsView>
                 setState(() {
                   _sortBy = v;
                   _visible = _sorted(_albums);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('albums', asc);
                 setState(() {
                   _ascending = asc;
                   _visible = _sorted(_albums);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
@@ -204,8 +214,13 @@ class _AlbumsViewState extends State<AlbumsView>
                             childAspectRatio: 0.78,
                           ),
                           itemCount: visible.length,
-                          itemBuilder: (context, index) =>
-                              _AlbumCard(album: visible[index]),
+                          itemBuilder: (context, index) {
+                            final album = visible[index];
+                            return _AlbumCard(
+                              key: ValueKey(album.id),
+                              album: album,
+                            );
+                          },
                         ),
             ),
           ],
@@ -226,7 +241,7 @@ class _AlbumsViewState extends State<AlbumsView>
 }
 
 class _AlbumCard extends StatelessWidget {
-  const _AlbumCard({required this.album});
+  const _AlbumCard({super.key, required this.album});
 
   final Album album;
 

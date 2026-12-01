@@ -39,6 +39,7 @@ class _TracksViewState extends State<TracksView>
   bool _wasScanning = false;
   final ScrollController _scrollController = ScrollController();
   int _lastPrecacheIndex = -1;
+  int _loadGen = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -96,11 +97,12 @@ class _TracksViewState extends State<TracksView>
   }
 
   Future<void> _loadTracks() async {
+    final gen = ++_loadGen;
     final list = await context.read<LibraryService>().getTracks();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
-      _tracks = list;
-      _visible = _sorted(list);
+      _tracks = List<Track>.unmodifiable(list);
+      _visible = _sorted(_tracks);
       _loading = false;
     });
   }
@@ -130,7 +132,7 @@ class _TracksViewState extends State<TracksView>
       }
       return _ascending ? cmp : -cmp;
     });
-    return list;
+    return List<Track>.unmodifiable(list);
   }
 
   Future<void> _rescan() async {
@@ -203,14 +205,22 @@ class _TracksViewState extends State<TracksView>
                 setState(() {
                   _sortBy = v;
                   _visible = _sorted(_tracks);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('tracks', asc);
                 setState(() {
                   _ascending = asc;
                   _visible = _sorted(_tracks);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
@@ -265,6 +275,7 @@ class _TracksViewState extends State<TracksView>
                     itemBuilder: (context, index) {
                       final track = visible[index];
                       return _TrackRow(
+                        key: ValueKey(track.id),
                         track: track,
                         cols: cols,
                         selected: _selectedIds.contains(track.id),
@@ -303,6 +314,7 @@ class _TracksViewState extends State<TracksView>
           itemBuilder: (context, index) {
             final track = visible[index];
             return _TrackGridCard(
+              key: ValueKey(track.id),
               track: track,
               selected: _selectedIds.contains(track.id),
               onToggleSelect: () => _toggleSelection(track.id),
@@ -425,6 +437,7 @@ class _HeaderRow extends StatelessWidget {
 
 class _TrackRow extends StatefulWidget {
   const _TrackRow({
+    super.key,
     required this.track,
     required this.cols,
     required this.selected,
@@ -579,6 +592,7 @@ class _TrackRowState extends State<_TrackRow> {
 
 class _TrackGridCard extends StatefulWidget {
   const _TrackGridCard({
+    super.key,
     required this.track,
     required this.selected,
     required this.onToggleSelect,
