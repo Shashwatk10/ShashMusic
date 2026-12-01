@@ -274,6 +274,28 @@ class PlaybackService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Releases the underlying audio player's file handle (e.g. before safe tag
+  /// writing on Windows) without clearing the queue.
+  Future<void> releaseFileHandle() async {
+    await _audio.stop();
+  }
+
+  /// Reopens the current track (after tag editing) at [position].
+  Future<void> reopenCurrentAt(Duration position, {required bool play}) async {
+    final track = _queue.currentTrack;
+    if (track == null) return;
+    if (play) {
+      await _audio.play(track.filePath);
+      if (position > Duration.zero) {
+        await _audio.seek(position);
+      }
+    } else {
+      await _audio.preparePaused(track.filePath, position);
+    }
+    _smtc.updateTrack(track);
+    notifyListeners();
+  }
+
   Future<void> togglePlayPause() async {
     if (_isPlaying) {
       await pause();

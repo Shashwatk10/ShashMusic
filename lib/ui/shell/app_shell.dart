@@ -37,7 +37,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WindowListener {
-  int _currentTabIndex = 0;
+  int _currentTabIndex = 1; // Open on TRACKS tab by default.
   String _searchQuery = '';
   final List<bool> _tabScrolled = List<bool>.filled(5, false);
 

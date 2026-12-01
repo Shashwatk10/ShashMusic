@@ -1,6 +1,6 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 4 (Hover & click feedback) complete on branch `v1.0`
+## Status: Section 5 (Header, navigation, tags) complete on branch `v1.0`
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
@@ -12,7 +12,7 @@
   4. Restricted window drag & double-click maximize/restore to empty title bar spacer in `TitleBar` and `NowPlayingTopBar`.
   5. Removed hover/selection checkbox overlay from `TracksView` table & grid covers.
 - [x] **4. Hover and click feedback** — *fixed and verified*: shared `AppInteractive` (`120ms` `hoverDuration`, `SystemMouseCursors.click`, playing-track accent distinction without layout shift/list rebuilds) + global `ShashMusicTheme` hover/pressed/cursor tokens applied across tracks, albums, artists, album page, header tabs, lists, and buttons.
-- [ ] **5. Header, navigation, tags** — *not started*
+- [x] **5. Header, navigation, tags** — *fixed and verified*: opens on TRACKS tab by default; slim 30px title bar with window buttons only + 56px header row with logo, tabs, ~280x40 search box, themed `miniplayer.png` (frosted glass dialog), `tag_editor.png` (current track or searchable track picker + safe handle release while playing), and settings; removed folder icon and moved "Open audio file" to Settings.
 - [ ] **6. Search** — *not started*
 - [ ] **7. Sorting** — *not started*
 - [ ] **8. Lyrics and Now Playing** — *not started*

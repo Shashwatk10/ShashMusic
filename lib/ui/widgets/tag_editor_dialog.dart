@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/app_logger.dart';
+import 'package:shash_music/services/library_service.dart';
+import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 
 /// Safe tag writer that uses copy-modify-swap so a crash or failure midway
@@ -138,7 +140,17 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
       _saving = true;
       _error = null;
     });
+    final playback = context.read<PlaybackService>();
+    final scanner = context.read<ScannerService>();
+    final isCurrentlyPlayingFile =
+        playback.currentTrack?.filePath == widget.track.filePath;
+    final wasPlaying = isCurrentlyPlayingFile && playback.isPlaying;
+    final savedPos = isCurrentlyPlayingFile ? playback.position : Duration.zero;
+
     try {
+      if (isCurrentlyPlayingFile) {
+        await playback.releaseFileHandle();
+      }
       await SafeTagWriter.writeTags(
         filePath: widget.track.filePath,
         title: _title.text.trim(),
@@ -148,11 +160,15 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
         year: int.tryParse(_year.text.trim()),
         trackNumber: int.tryParse(_trackNum.text.trim()),
       );
-      if (mounted) {
-        await context.read<ScannerService>().refreshFile(widget.track.filePath);
+      await scanner.refreshFile(widget.track.filePath);
+      if (isCurrentlyPlayingFile) {
+        await playback.reopenCurrentAt(savedPos, play: wasPlaying);
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      if (isCurrentlyPlayingFile) {
+        await playback.reopenCurrentAt(savedPos, play: wasPlaying);
+      }
       if (mounted) {
         setState(() {
           _saving = false;
@@ -232,6 +248,129 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Searchable track picker shown when the Tag Editor icon is clicked with no
+/// active track loaded.
+class TrackPickerForTagEditorDialog extends StatefulWidget {
+  const TrackPickerForTagEditorDialog({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => const TrackPickerForTagEditorDialog(),
+    );
+  }
+
+  @override
+  State<TrackPickerForTagEditorDialog> createState() =>
+      _TrackPickerForTagEditorDialogState();
+}
+
+class _TrackPickerForTagEditorDialogState
+    extends State<TrackPickerForTagEditorDialog> {
+  List<Track> _all = [];
+  List<Track> _filtered = [];
+  bool _loading = true;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final tracks = await context.read<LibraryService>().getTracks();
+    if (!mounted) return;
+    setState(() {
+      _all = tracks;
+      _filtered = tracks;
+      _loading = false;
+    });
+  }
+
+  void _filter(String q) {
+    final lower = q.trim().toLowerCase();
+    setState(() {
+      _query = q;
+      _filtered = lower.isEmpty
+          ? _all
+          : _all
+              .where((t) =>
+                  t.title.toLowerCase().contains(lower) ||
+                  t.artist.toLowerCase().contains(lower) ||
+                  (t.album ?? '').toLowerCase().contains(lower))
+              .toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Select track to edit tags'),
+      content: SizedBox(
+        width: 460,
+        height: 440,
+        child: Column(
+          children: [
+            TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'Search tracks…',
+                prefixIcon: Icon(Icons.search, size: 18),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: _filter,
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            _query.isEmpty
+                                ? 'No tracks in library.'
+                                : 'No matching tracks.',
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _filtered.length,
+                          itemExtent: 56,
+                          itemBuilder: (ctx, i) {
+                            final t = _filtered[i];
+                            return ListTile(
+                              title: Text(
+                                t.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${t.artist}${t.album != null ? ' • ${t.album}' : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () {
+                                Navigator.of(ctx).pop();
+                                TagEditorDialog.show(context, track: t);
+                              },
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
         ),
       ],
     );

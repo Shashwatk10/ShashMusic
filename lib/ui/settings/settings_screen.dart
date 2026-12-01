@@ -11,6 +11,7 @@ import 'package:shash_music/core/theme.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/lrclib_service.dart';
+import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/settings/about_page.dart';
@@ -107,6 +108,19 @@ class SettingsScreen extends StatelessWidget {
                                 db.clearLibrary();
                                 await scanner.scan();
                               },
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.audio_file_outlined, size: 18),
+                        label: const Text('Open audio file'),
+                        onPressed: () async {
+                          final path =
+                              await PlatformBridge.instance.pickAudioFile();
+                          if (path == null || !context.mounted) return;
+                          final track = await scanner.readTrackMetadata(path);
+                          if (track != null && context.mounted) {
+                            await context.read<PlaybackService>().play(track);
+                          }
+                        },
                       ),
                     ],
                   ),
