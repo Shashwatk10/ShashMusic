@@ -77,4 +77,14 @@ class Win32PlatformBridge implements PlatformBridge {
   Future<void> showInFileManager(String filePath) async {
     await Process.run('explorer.exe', ['/select,', filePath]);
   }
+
+  @override
+  Future<void> setBorderlessFullscreen(bool enabled) async {
+    try {
+      await _dialogChannel.invokeMethod<void>(
+        'setBorderlessFullscreen',
+        {'enabled': enabled},
+      );
+    } catch (_) {}
+  }
 }

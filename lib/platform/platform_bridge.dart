@@ -28,4 +28,7 @@ abstract class PlatformBridge {
 
   /// Reveals [filePath] in the OS file manager.
   Future<void> showInFileManager(String filePath);
+
+  /// Enters or exits borderless fullscreen, restoring prior floating/maximized bounds.
+  Future<void> setBorderlessFullscreen(bool enabled);
 }

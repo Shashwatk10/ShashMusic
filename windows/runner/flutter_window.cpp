@@ -11,6 +11,47 @@
 
 namespace {
 
+struct FullscreenRestoreState {
+  bool is_fullscreen = false;
+  bool was_maximized = false;
+  LONG style = 0;
+  WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
+};
+
+FullscreenRestoreState g_fullscreen_state;
+
+void SetBorderlessFullscreen(HWND hwnd, bool enable) {
+  if (enable == g_fullscreen_state.is_fullscreen) return;
+  if (enable) {
+    g_fullscreen_state.placement.length = sizeof(WINDOWPLACEMENT);
+    GetWindowPlacement(hwnd, &g_fullscreen_state.placement);
+    g_fullscreen_state.style = GetWindowLong(hwnd, GWL_STYLE);
+    g_fullscreen_state.was_maximized = IsZoomed(hwnd) != FALSE;
+
+    MONITORINFO mi{sizeof(MONITORINFO)};
+    if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+      SetWindowLong(
+          hwnd, GWL_STYLE,
+          (g_fullscreen_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+      SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top,
+                   mi.rcMonitor.right - mi.rcMonitor.left,
+                   mi.rcMonitor.bottom - mi.rcMonitor.top,
+                   SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+      g_fullscreen_state.is_fullscreen = true;
+    }
+  } else {
+    g_fullscreen_state.is_fullscreen = false;
+    SetWindowLong(hwnd, GWL_STYLE, g_fullscreen_state.style);
+    SetWindowPlacement(hwnd, &g_fullscreen_state.placement);
+    if (g_fullscreen_state.was_maximized) {
+      ShowWindow(hwnd, SW_MAXIMIZE);
+    }
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+  }
+}
+
 std::string WideToUtf8(const wchar_t* wide) {
   if (!wide) return "";
   int len = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
@@ -150,6 +191,19 @@ bool FlutterWindow::OnCreate() {
           } else {
             result->Success();
           }
+        } else if (call.method_name() == "setBorderlessFullscreen") {
+          bool enabled = false;
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            auto it = args->find(flutter::EncodableValue("enabled"));
+            if (it != args->end()) {
+              if (const auto* b = std::get_if<bool>(&it->second)) {
+                enabled = *b;
+              }
+            }
+          }
+          SetBorderlessFullscreen(hwnd, enabled);
+          result->Success();
         } else {
           result->NotImplemented();
         }

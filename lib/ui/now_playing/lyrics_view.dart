@@ -36,6 +36,7 @@ class _LyricsViewState extends State<LyricsView> {
   int _activeIndex = -1;
   String? _resolvedFontFamily;
   String? _loadingFontName;
+  Size? _lastViewportSize;
 
   /// Discrete cached blur filters so [ImageFiltered] never reallocates
   /// [ui.ImageFilter] objects across frames.
@@ -59,6 +60,24 @@ class _LyricsViewState extends State<LyricsView> {
         setState(() => _resolvedFontFamily = loaded);
       }
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _updateActiveLine();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (_lastViewportSize != null && _lastViewportSize != size) {
+      if (_activeIndex >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive());
+      }
+    }
+    _lastViewportSize = size;
   }
 
   @override
@@ -100,11 +119,23 @@ class _LyricsViewState extends State<LyricsView> {
     }
   }
 
-  void _scrollToActive() {
+  void _scrollToActive({int retries = 1}) {
     if (!mounted || !_scrollController.hasClients) return;
     final key = _lineKeys[_activeIndex];
     final ctx = key?.currentContext;
-    if (ctx == null) return;
+    if (ctx == null) {
+      if (retries > 0 && _activeIndex >= 0) {
+        final approx = (_activeIndex * 48.0).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
+        _scrollController.jumpTo(approx);
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _scrollToActive(retries: retries - 1),
+        );
+      }
+      return;
+    }
     Scrollable.ensureVisible(
       ctx,
       alignment: 0.38,

@@ -13,6 +13,7 @@ import 'package:shash_music/core/constants.dart';
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
 import 'package:shash_music/data/models/track.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/queue_service.dart';
@@ -92,7 +93,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   void dispose() {
     _lyricsDebounce?.cancel();
     if (_isFullscreen) {
-      windowManager.setFullScreen(false);
+      PlatformBridge.instance.setBorderlessFullscreen(false);
     }
     super.dispose();
   }
@@ -124,8 +125,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Future<void> _toggleFullscreen() async {
     final next = !_isFullscreen;
-    await windowManager.setFullScreen(next);
-    if (mounted) setState(() => _isFullscreen = next);
+    setState(() => _isFullscreen = next);
+    await PlatformBridge.instance.setBorderlessFullscreen(next);
   }
 
   List<NowPlayingBgMode> _availableBgModes(String? imagePath) {
@@ -184,6 +185,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
+        const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
+        const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
       },
       child: Focus(
         autofocus: true,
@@ -304,7 +307,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                         offsetSeconds,
                                       ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 40),
                           ],
                         ),
                       ),
