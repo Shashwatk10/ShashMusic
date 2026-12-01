@@ -25,8 +25,8 @@
 - [x] Native Windows SMTC (title, artist, album, artwork, timeline, play/pause/next/prev/seek) + AppUserModelID + icon — *fixed but needs my test* (native C++/WinRT `SmtcBridge` in `windows/runner/smtc_bridge.cpp`, `SetCurrentProcessExplicitAppUserModelID`, removed conflicting `smtc_windows`)
 
 ### 5. Library
-- [ ] "Date added" uses file creation time (migrated), all sorts stable — *not fixed*
-- [ ] File reading: missing/duplicated/changed/removed files — *not fixed*
+- [x] "Date added" uses file creation time (migrated), all sorts stable — *fixed and verified* (`ScannerService` uses `stat.changed`, `AppDatabase` v1->v2 migration backfills `date_added` without wiping playlists/history, stable `ORDER BY` tie-breakers, `database_test.dart`)
+- [x] File reading: missing/duplicated/changed/removed files — *fixed and verified* (case-insensitive deduplication, unchanged file skip via size+mtime+cover check, `cleanupAfterScan` removes deleted tracks & orphaned albums/artists while keeping unmounted folders, `database_test.dart`)
 - [ ] Tracks table view (`29`, `30`): fixed header, borders, flush-left covers, hover checkbox, horizontal scroll, clickable links — *not fixed*
 - [ ] Tracks grid view (`31`): toggle icon, wide cards, 4 cols @1440, sorting/clicks/checkbox/menu, view remembered — *not fixed*
 
