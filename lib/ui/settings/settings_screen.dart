@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import 'package:shash_music/core/theme.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/font_service.dart';
 import 'package:shash_music/services/lrclib_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
@@ -272,10 +270,11 @@ class SettingsScreen extends StatelessWidget {
                         color: colorScheme.onPrimaryContainer, size: 18),
                   ),
                   title: const Text('Lyrics alignment'),
-                  subtitle: Text(
-                    settings.lyricsAlignment[0].toUpperCase() +
-                        settings.lyricsAlignment.substring(1),
-                  ),
+                  subtitle: Text(switch (settings.lyricsAlignment) {
+                    'center' => 'Middle',
+                    'end' => 'Right',
+                    _ => 'Left',
+                  }),
                   onTap: () => _showLyricsAlignmentDialog(context, settings),
                 ),
                 ListTile(
@@ -552,9 +551,9 @@ Future<void> _showLyricsAlignmentDialog(
         child: const Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RadioListTile(value: 'start', title: Text('Start')),
-            RadioListTile(value: 'center', title: Text('Center')),
-            RadioListTile(value: 'end', title: Text('End')),
+            RadioListTile(value: 'start', title: Text('Left')),
+            RadioListTile(value: 'center', title: Text('Middle')),
+            RadioListTile(value: 'end', title: Text('Right')),
           ],
         ),
       ),
@@ -682,59 +681,50 @@ class _FontPickerDialog extends StatefulWidget {
 class _FontPickerDialogState extends State<_FontPickerDialog> {
   late String _selected;
   String _query = '';
-  late final List<String> _fonts;
+  List<InstalledFontEntry> _entries = [];
+  bool _loading = true;
+  String? _previewLoaded;
 
   @override
   void initState() {
     super.initState();
     _selected = widget.initial;
-    _fonts = _discoverFonts();
+    _loadFonts();
   }
 
-  static List<String> _discoverFonts() {
-    final set = <String>{
-      'Segoe UI',
-      'Arial',
-      'Bahnschrift',
-      'Calibri',
-      'Cambria',
-      'Consolas',
-      'Georgia',
-      'Impact',
-      'Tahoma',
-      'Times New Roman',
-      'Trebuchet MS',
-      'Verdana',
-    };
-    try {
-      final dir = Directory(r'C:\Windows\Fonts');
-      if (dir.existsSync()) {
-        for (final f in dir.listSync()) {
-          if (f is File) {
-            final ext = p.extension(f.path).toLowerCase();
-            if (ext == '.ttf' || ext == '.otf') {
-              set.add(p.basenameWithoutExtension(f.path));
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    final list = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return ['Default', ...list];
+  Future<void> _loadFonts() async {
+    final entries = await SystemFontService.discoverFonts();
+    final loaded = await SystemFontService.ensureFontLoaded(_selected);
+    if (!mounted) return;
+    setState(() {
+      _entries = entries;
+      _previewLoaded = loaded;
+      _loading = false;
+    });
+  }
+
+  Future<void> _selectFont(String name) async {
+    setState(() => _selected = name);
+    final loaded = await SystemFontService.ensureFontLoaded(name);
+    if (!mounted || _selected != name) return;
+    setState(() => _previewLoaded = loaded);
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _query.isEmpty
-        ? _fonts
-        : _fonts
-            .where((f) => f.toLowerCase().contains(_query.toLowerCase()))
+    final q = _query.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? _entries
+        : _entries
+            .where((e) =>
+                e.name.toLowerCase().contains(q) ||
+                e.familyGroup.toLowerCase().contains(q))
             .toList();
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360, maxHeight: 560),
+        constraints: const BoxConstraints(maxWidth: 400, maxHeight: 580),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           child: Column(
@@ -744,10 +734,30 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
                 'Lyrics font family',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Do you think I have forgotten?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: _previewLoaded,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 decoration: const InputDecoration(
-                  hintText: 'Search fonts…',
+                  hintText: 'Search installed fonts…',
                   prefixIcon: Icon(Icons.search, size: 18),
                   isDense: true,
                   border: OutlineInputBorder(),
@@ -756,31 +766,42 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: RadioGroup<String>(
-                  groupValue: _selected,
-                  onChanged: (v) {
-                    if (v != null) setState(() => _selected = v);
-                  },
-                  child: ListView.builder(
-                    itemCount: filtered.length,
-                    itemExtent: 44,
-                    itemBuilder: (_, i) {
-                      final font = filtered[i];
-                      return RadioListTile<String>(
-                        value: font,
-                        dense: true,
-                        title: Text(
-                          font,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: font == 'Default'
-                              ? null
-                              : TextStyle(fontFamily: font),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : RadioGroup<String>(
+                        groupValue: _selected,
+                        onChanged: (v) {
+                          if (v != null) _selectFont(v);
+                        },
+                        child: ListView.builder(
+                          itemCount: filtered.length + (q.isEmpty ? 1 : 0),
+                          itemExtent: 52,
+                          itemBuilder: (_, i) {
+                            if (q.isEmpty && i == 0) {
+                              return const RadioListTile<String>(
+                                value: 'Default',
+                                dense: true,
+                                title: Text('Default'),
+                              );
+                            }
+                            final entry = filtered[q.isEmpty ? i - 1 : i];
+                            return RadioListTile<String>(
+                              value: entry.name,
+                              dense: true,
+                              title: Text(
+                                entry.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                entry.familyGroup,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ),
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

@@ -603,6 +603,15 @@ class _ControlsRow extends StatelessWidget {
           tooltip: 'Repeat',
           onPressed: playback.cycleRepeatMode,
         ),
+        if (playback.currentTrack != null && playback.currentTrack!.id > 0)
+          IconButton(
+            icon: const Icon(Icons.add, color: Colors.white, size: 22),
+            tooltip: 'Add to playlist',
+            onPressed: () => PlaylistPickerDialog.show(
+              context,
+              trackId: playback.currentTrack!.id,
+            ),
+          ),
         const SizedBox(width: 8),
         Icon(
           playback.volume == 0

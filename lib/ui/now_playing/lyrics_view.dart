@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
+import 'package:shash_music/services/font_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 
 /// Displays timed or plain lyrics inside a bounded area on [NowPlayingScreen].
@@ -33,6 +34,23 @@ class _LyricsViewState extends State<LyricsView> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _lineKeys = {};
   int _activeIndex = -1;
+  String? _resolvedFontFamily;
+  String? _loadingFontName;
+
+  void _ensureFont(String fontName) {
+    if (fontName == 'Default' || fontName.isEmpty) {
+      _resolvedFontFamily = null;
+      return;
+    }
+    if (_loadingFontName == fontName) return;
+    _loadingFontName = fontName;
+    SystemFontService.ensureFontLoaded(fontName).then((loaded) {
+      if (!mounted || _loadingFontName != fontName) return;
+      if (_resolvedFontFamily != loaded) {
+        setState(() => _resolvedFontFamily = loaded);
+      }
+    });
+  }
 
   @override
   void didUpdateWidget(covariant LyricsView oldWidget) {
@@ -98,8 +116,8 @@ class _LyricsViewState extends State<LyricsView> {
       return const SizedBox.shrink();
     }
 
-    final fontFamily =
-        settings.lyricsFontFamily == 'Default' ? null : settings.lyricsFontFamily;
+    _ensureFont(settings.lyricsFontFamily);
+    final fontFamily = _resolvedFontFamily;
     final textColor = Color(settings.lyricsTextColor);
     final borderColor = Color(settings.lyricsBorderColor);
     final textAlign = switch (settings.lyricsAlignment) {
@@ -178,10 +196,11 @@ class _LyricsViewState extends State<LyricsView> {
           final line = lyrics.lines[index];
           final isActive = index == _activeIndex;
           final distance = _activeIndex < 0 ? 1 : (index - _activeIndex).abs();
-          final blurSigma = isActive ? 0.0 : (distance * 0.9).clamp(0.5, 3.2);
+          final applyBlur = !isActive && distance <= 4;
+          final blurSigma = applyBlur ? (distance * 0.65).clamp(0.4, 2.4) : 0.0;
           final opacity = isActive
               ? 1.0
-              : (0.48 - (distance - 1) * 0.08).clamp(0.18, 0.48);
+              : (0.42 - (distance - 1) * 0.07).clamp(0.16, 0.42);
 
           final key = _lineKeys.putIfAbsent(index, () => GlobalKey());
 
@@ -204,8 +223,8 @@ class _LyricsViewState extends State<LyricsView> {
                   fontSize: isActive
                       ? (line.isBackground ? maxSize * 0.72 : maxSize)
                       : (line.isBackground ? minSize * 0.85 : minSize),
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                  height: 1.25,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  height: 1.22,
                   shadows: shadows,
                 ),
                 child: blurSigma <= 0.1

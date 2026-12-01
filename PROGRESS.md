@@ -1,6 +1,6 @@
 # Shash Music — Progress (v1.0.0)
 
-## Status: Section 7 (Sorting) complete on branch `v1.0`
+## Status: Section 8 (Lyrics & Now Playing) complete on branch `v1.0`
 
 ## v1.0.0 Checklist
 - [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
@@ -15,7 +15,7 @@
 - [x] **5. Header, navigation, tags** — *fixed and verified*: opens on TRACKS tab by default; slim 30px title bar with window buttons only + 56px header row with logo, tabs, ~280x40 search box, themed `miniplayer.png` (frosted glass dialog), `tag_editor.png` (current track or searchable track picker + safe handle release while playing), and settings; removed folder icon and moved "Open audio file" to Settings.
 - [x] **6. Search** — *fixed and verified*: 150ms debounced off-UI-isolate `LibraryService.searchAll` (matching title, artist, album, genre) rendering `SearchResultsView` overlay (Albums cards, Artists circles, bordered Tracks table, empty sections hidden, clear "No results" state), preserving underlying tab & scroll position on clear, Spacebar never pauses playback in search box.
 - [x] **7. Sorting** — *fixed and verified*: `Year`, `A-Z`, `Date Added` (Asc/Desc) for `TracksView` (table & grid) and `AlbumsView` (using track file creation `date_added`), `A-Z` for `ArtistsView`; `SettingsService.getTabSort` maps removed saved options to `Date Added` (or `A-Z` for artists).
-- [ ] **8. Lyrics and Now Playing** — *not started*
+- [x] **8. Lyrics and Now Playing** — *fixed and verified*: renamed alignment labels to `Left`, `Middle`, `Right` (keeping saved values); heavy (`w800`) active lyric + dimmed (`w600`) inactive lines with distance-capped blur (`<= 4` lines, max sigma 2.4); `SystemFontService` scans `Windows\Fonts` and `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, groups by family, previews, and loads `.ttf`/`.otf` via `FontLoader` with safe fallback; added `+` button after repeat in `NowPlayingScreen`.
 - [ ] **9. Finish** — *not started*
 
 ---
