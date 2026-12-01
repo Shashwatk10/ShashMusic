@@ -19,10 +19,10 @@
 - [x] Window state restore (first launch maximized, restore size/pos/max, no flash, drag-from-max, double-click, Snap, on-screen clamp) — *fixed but needs my test* (`_clampToDisplays` via `screen_retriever` before `show()`, `TitleBar` double-click, `AppShell` bounds listeners)
 
 ### 4. Playback and Windows Integration
-- [ ] Shuffle without repeats (plays every queued track once, never same twice in a row, works with next/prev/edits) — *not fixed*
-- [ ] Spacebar play/pause everywhere (including after Now Playing, except text fields) — *not fixed*
-- [ ] Pitch & speed controls working separately and together — *not fixed*
-- [ ] Native Windows SMTC (title, artist, album, artwork, timeline, play/pause/next/prev/seek) + AppUserModelID + icon — *not fixed*
+- [x] Shuffle without repeats (plays every queued track once, never same twice in a row, works with next/prev/edits) — *fixed and verified* (`QueueService.setShuffledQueue` + `RepeatMode.all` reshuffle without adjacent repeat + `PlaybackService.playShuffled` + `queue_service_test.dart`)
+- [x] Spacebar play/pause everywhere (including after Now Playing, except text fields) — *fixed and verified* (global `HardwareKeyboard` handler in `AppShell`, skips `EditableText`)
+- [x] Pitch & speed controls working separately and together — *fixed but needs my test* (unified `lavfi` filter chain in `AudioService` combining `asetrate`/`aresample`/`atempo` pitch shift + 10-band EQ + `audio-pitch-correction=yes` for independent `setRate`)
+- [x] Native Windows SMTC (title, artist, album, artwork, timeline, play/pause/next/prev/seek) + AppUserModelID + icon — *fixed but needs my test* (native C++/WinRT `SmtcBridge` in `windows/runner/smtc_bridge.cpp`, `SetCurrentProcessExplicitAppUserModelID`, removed conflicting `smtc_windows`)
 
 ### 5. Library
 - [ ] "Date added" uses file creation time (migrated), all sorts stable — *not fixed*

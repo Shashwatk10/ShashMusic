@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/services/playback_service.dart';
@@ -42,7 +43,23 @@ class _AppShellState extends State<AppShell> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstLaunch());
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.space) return false;
+    final focusCtx = FocusManager.instance.primaryFocus?.context;
+    if (focusCtx != null) {
+      if (focusCtx.widget is EditableText ||
+          focusCtx.findAncestorWidgetOfExactType<EditableText>() != null) {
+        return false;
+      }
+    }
+    if (!mounted) return false;
+    context.read<PlaybackService>().togglePlayPause();
+    return true;
   }
 
   Future<void> _checkFirstLaunch() async {
@@ -78,6 +95,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     windowManager.removeListener(this);
     super.dispose();
   }

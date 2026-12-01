@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
-import 'dart:async';
 import 'dart:io';
 
-import 'package:smtc_windows/smtc_windows.dart';
+import 'package:flutter/services.dart';
 
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/app_logger.dart';
@@ -12,91 +11,87 @@ import 'package:shash_music/services/app_logger.dart';
 /// Platform-neutral media controls interface (SMTC on Windows).
 abstract class MediaControlsService {
   void updateTrack(Track? track);
-  void updatePlaybackState(bool isPlaying);
+  void updatePlaybackState(bool isPlaying, {Duration? position, Duration? duration});
   void dispose();
 }
 
-/// Windows System Media Transport Controls (SMTC) & global media key handler.
+/// Native Windows System Media Transport Controls (SMTC) via C++/WinRT MethodChannel.
 class WindowsSmtcService implements MediaControlsService {
+  static const MethodChannel _channel = MethodChannel('shash_music/smtc');
+
   WindowsSmtcService({
     required void Function() onPlay,
     required void Function() onPause,
     required void Function() onNext,
     required void Function() onPrevious,
+    void Function(Duration position)? onSeek,
   }) {
     if (!Platform.isWindows) return;
     try {
-      _smtc = SMTCWindows(
-        config: const SMTCConfig(
-          fastForwardEnabled: false,
-          nextEnabled: true,
-          pauseEnabled: true,
-          playEnabled: true,
-          rewindEnabled: false,
-          prevEnabled: true,
-          stopEnabled: true,
-        ),
-      );
-      _buttonSub = _smtc!.buttonPressStream.listen((button) {
-        switch (button) {
-          case PressedButton.play:
+      _channel.setMethodCallHandler((call) async {
+        switch (call.method) {
+          case 'onPlay':
             onPlay();
-          case PressedButton.pause:
+          case 'onPause':
             onPause();
-          case PressedButton.next:
+          case 'onNext':
             onNext();
-          case PressedButton.previous:
+          case 'onPrevious':
             onPrevious();
-          default:
-            break;
+          case 'onSeek':
+            final ms = call.arguments as int?;
+            if (ms != null && onSeek != null) {
+              onSeek(Duration(milliseconds: ms));
+            }
         }
       });
-    } catch (e, st) {
-      AppLogger.log('SMTC init failed', e, st);
+      _bound = true;
+    } catch (_) {
+      // No Flutter binding in pure unit tests.
     }
   }
 
-  SMTCWindows? _smtc;
-  StreamSubscription<PressedButton>? _buttonSub;
+  bool _bound = false;
 
   @override
   void updateTrack(Track? track) {
-    final smtc = _smtc;
-    if (smtc == null) return;
-    try {
-      if (track == null) {
-        smtc.clearMetadata();
-        return;
-      }
-      smtc.updateMetadata(
-        MusicMetadata(
-          title: track.title,
-          artist: track.artist,
-          album: track.album ?? '',
-          thumbnail: track.coverPath,
-        ),
-      );
-    } catch (e) {
-      AppLogger.log('SMTC updateTrack failed', e);
+    if (!Platform.isWindows || !_bound) return;
+    if (track == null) {
+      _channel.invokeMethod<void>('clearTrack').catchError((e) {
+        AppLogger.log('SMTC clearTrack failed', e);
+      });
+      return;
     }
+    _channel.invokeMethod<void>('updateTrack', {
+      'title': track.title,
+      'artist': track.artist,
+      'album': track.album ?? '',
+      'thumbnailPath': track.coverPath ?? '',
+      'durationMs': track.duration.inMilliseconds,
+    }).catchError((e) {
+      AppLogger.log('SMTC updateTrack failed', e);
+    });
   }
 
   @override
-  void updatePlaybackState(bool isPlaying) {
-    final smtc = _smtc;
-    if (smtc == null) return;
-    try {
-      smtc.setPlaybackStatus(
-        isPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
-      );
-    } catch (e) {
-      AppLogger.log('SMTC updatePlaybackState failed', e);
-    }
+  void updatePlaybackState(
+    bool isPlaying, {
+    Duration? position,
+    Duration? duration,
+  }) {
+    if (!Platform.isWindows || !_bound) return;
+    _channel.invokeMethod<void>('updateState', {
+      'isPlaying': isPlaying,
+      'positionMs': position?.inMilliseconds ?? 0,
+      'durationMs': duration?.inMilliseconds ?? 0,
+    }).catchError((e) {
+      AppLogger.log('SMTC updateState failed', e);
+    });
   }
 
   @override
   void dispose() {
-    _buttonSub?.cancel();
-    _smtc?.dispose();
+    if (!Platform.isWindows || !_bound) return;
+    _channel.setMethodCallHandler(null);
   }
 }

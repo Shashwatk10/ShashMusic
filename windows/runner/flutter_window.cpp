@@ -142,6 +142,9 @@ bool FlutterWindow::OnCreate() {
   // Standard MethodChannel handlers are retained by the binary messenger, so release ownership cleanly.
   channel.release();
 
+  smtc_bridge_ = std::make_unique<SmtcBridge>(
+      hwnd, flutter_controller_->engine()->messenger());
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -154,6 +157,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  smtc_bridge_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

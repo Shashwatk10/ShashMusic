@@ -343,14 +343,9 @@ class _AlbumPageState extends State<AlbumPage> {
                               label: const Text('Shuffle'),
                               onPressed: _tracks.isEmpty
                                   ? null
-                                  : () {
-                                      final q = context.read<QueueService>();
-                                      q.shuffleMode = ShuffleMode.on;
-                                      context
-                                          .read<PlaybackService>()
-                                          .playAll(_tracks);
-                                      q.shuffle();
-                                    },
+                                  : () => context
+                                      .read<PlaybackService>()
+                                      .playShuffled(_tracks),
                             ),
                             const SizedBox(width: 8),
                             OutlinedButton.icon(

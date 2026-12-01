@@ -49,4 +49,27 @@ void main() {
     expect(q.currentTrack?.id, 1);
     expect(q.currentIndex, 0);
   });
+
+  test('setShuffledQueue & RepeatMode.all never repeat before full cycle or twice in a row',
+      () {
+    final q = QueueService();
+    final tracks = List.generate(10, _track);
+    q.setShuffledQueue(tracks);
+    q.repeatMode = RepeatMode.all;
+
+    final firstPass = <int>{q.currentTrack!.id};
+    var prevId = q.currentTrack!.id;
+    for (var i = 0; i < 9; i++) {
+      expect(q.next(), isTrue);
+      final id = q.currentTrack!.id;
+      expect(id, isNot(prevId));
+      firstPass.add(id);
+      prevId = id;
+    }
+    expect(firstPass, hasLength(10));
+
+    // Wrap around to second pass: first track must differ from last track.
+    expect(q.next(), isTrue);
+    expect(q.currentTrack!.id, isNot(prevId));
+  });
 }

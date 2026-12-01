@@ -30,13 +30,14 @@ class PlaybackService extends ChangeNotifier {
       onPause: pause,
       onNext: next,
       onPrevious: previous,
+      onSeek: seekTo,
     );
     _completionSub = _audio.completedStream.listen((completed) {
       if (completed) _onTrackCompleted();
     });
     _playingSub = _audio.playingStream.listen((playing) {
       _isPlaying = playing;
-      _smtc.updatePlaybackState(playing);
+      _smtc.updatePlaybackState(playing, position: _position, duration: _duration);
       notifyListeners();
     });
     _positionSub = _audio.positionStream.listen((pos) {
@@ -44,13 +45,15 @@ class PlaybackService extends ChangeNotifier {
       _position = pos;
       positionNotifier.value = pos;
       final now = DateTime.now();
-      if (_settings?.showTaskbarProgress == true &&
-          _duration.inMilliseconds > 0 &&
+      if (_duration.inMilliseconds > 0 &&
           now.difference(_lastTaskbarUpdate).inMilliseconds >= 500) {
         _lastTaskbarUpdate = now;
-        final progress =
-            (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
-        windowManager.setProgressBar(progress).catchError((_) {});
+        _smtc.updatePlaybackState(_isPlaying, position: pos, duration: _duration);
+        if (_settings?.showTaskbarProgress == true) {
+          final progress =
+              (pos.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
+          windowManager.setProgressBar(progress).catchError((_) {});
+        }
       }
     });
     _durationSub = _audio.durationStream.listen((dur) {
@@ -133,6 +136,17 @@ class PlaybackService extends ChangeNotifier {
   Future<void> playAll(List<Track> tracks, {int startIndex = 0}) async {
     if (tracks.isEmpty) return;
     _queue.setQueue(tracks, startIndex: startIndex);
+    final track = _queue.currentTrack;
+    if (track != null) {
+      await _startTrack(track);
+    }
+    notifyListeners();
+  }
+
+  Future<void> playShuffled(List<Track> tracks) async {
+    if (tracks.isEmpty) return;
+    _queue.setShuffledQueue(tracks);
+    _settings?.savedShuffle = true;
     final track = _queue.currentTrack;
     if (track != null) {
       await _startTrack(track);

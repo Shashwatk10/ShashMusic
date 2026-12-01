@@ -8,7 +8,6 @@ import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
-import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
@@ -110,13 +109,10 @@ class _TracksViewState extends State<TracksView> {
   Future<void> _playAll({bool shuffle = false}) async {
     if (_tracks.isEmpty) return;
     final playback = context.read<PlaybackService>();
-    final queue = context.read<QueueService>();
     if (shuffle) {
-      queue.shuffleMode = ShuffleMode.on;
-    }
-    await playback.playAll(_tracks);
-    if (shuffle) {
-      queue.shuffle();
+      await playback.playShuffled(_tracks);
+    } else {
+      await playback.playAll(_tracks);
     }
   }
 

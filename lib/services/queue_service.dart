@@ -91,6 +91,16 @@ class QueueService extends ChangeNotifier {
       return true;
     }
     if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
+      if (_shuffleMode == ShuffleMode.on && _queue.length > 1) {
+        final last = currentTrack;
+        _queue.shuffle(Random());
+        if (last != null && _queue.first == last) {
+          final swapIdx = 1 + Random().nextInt(_queue.length - 1);
+          final tmp = _queue[0];
+          _queue[0] = _queue[swapIdx];
+          _queue[swapIdx] = tmp;
+        }
+      }
       _currentIndex = 0;
       notifyListeners();
       return true;
@@ -137,6 +147,16 @@ class QueueService extends ChangeNotifier {
       _queue.insert(0, current);
       _currentIndex = 0;
     }
+    notifyListeners();
+  }
+
+  /// Sets [tracks] as the queue, picks a random starting track, and shuffles
+  /// the remaining tracks so every track plays once before repeating.
+  void setShuffledQueue(List<Track> tracks) {
+    if (tracks.isEmpty) return;
+    _queue = List<Track>.from(tracks)..shuffle(Random());
+    _currentIndex = 0;
+    _shuffleMode = ShuffleMode.on;
     notifyListeners();
   }
 }

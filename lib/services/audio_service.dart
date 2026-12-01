@@ -24,6 +24,7 @@ class AudioService {
   double _volumeBoost = 100.0; // 100..200
   double _speed = 1.0;
   double _pitch = 1.0;
+  final List<double> _eqGains = List<double>.filled(10, 0.0);
   bool _crossfadeEnabled = false;
   int _crossfadeSeconds = 4;
   Timer? _fadeTimer;
@@ -118,8 +119,12 @@ class AudioService {
 
   Future<void> _applyPlaybackParams(Player p, double vol) async {
     await p.setVolume(vol);
+    final platform = p.platform;
+    if (platform is NativePlayer) {
+      await platform.setProperty('audio-pitch-correction', 'yes');
+    }
     await p.setRate(_speed);
-    await p.setPitch(_pitch);
+    await _rebuildAudioFiltersFor(p);
   }
 
   double _effectiveVolume() => (_volume * _volumeBoost).clamp(0.0, 200.0);
@@ -169,7 +174,47 @@ class AudioService {
   Future<void> setPitch(double pitch) async {
     _pitch = pitch.clamp(0.5, 2.0);
     if (isTestMode || _disposed) return;
-    await player.setPitch(_pitch);
+    await _rebuildAudioFilters();
+  }
+
+  Future<void> setEqualizer(List<double> gainsDb) async {
+    for (var i = 0; i < _eqGains.length && i < gainsDb.length; i++) {
+      _eqGains[i] = gainsDb[i].clamp(-12.0, 12.0);
+    }
+    if (isTestMode || _disposed) return;
+    await _rebuildAudioFilters();
+  }
+
+  Future<void> _rebuildAudioFilters() async {
+    for (final p in _players) {
+      await _rebuildAudioFiltersFor(p);
+    }
+  }
+
+  Future<void> _rebuildAudioFiltersFor(Player p) async {
+    final filters = <String>[];
+    if ((_pitch - 1.0).abs() > 0.01) {
+      // Shift pitch independently of playback speed without requiring librubberband.
+      final inv = (1.0 / _pitch).clamp(0.5, 2.0);
+      filters.add(
+        'asetrate=44100*${_pitch.toStringAsFixed(4)},'
+        'aresample=44100,'
+        'atempo=${inv.toStringAsFixed(4)}',
+      );
+    }
+    const freqs = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    for (var i = 0; i < freqs.length; i++) {
+      final g = _eqGains[i];
+      if (g.abs() > 0.05) {
+        filters.add(
+            'equalizer=f=${freqs[i]}:width_type=o:w=1:g=${g.toStringAsFixed(1)}');
+      }
+    }
+    final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
+    final platform = p.platform;
+    if (platform is NativePlayer) {
+      await platform.setProperty('af', af);
+    }
   }
 
   void setCrossfade({required bool enabled, required int seconds}) {
@@ -199,26 +244,6 @@ class AudioService {
       return true;
     } catch (_) {
       return false;
-    }
-  }
-
-  Future<void> setEqualizer(List<double> gainsDb) async {
-    // 10 ISO bands: 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz
-    const freqs = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-    final filters = <String>[];
-    for (var i = 0; i < freqs.length && i < gainsDb.length; i++) {
-      final g = gainsDb[i].clamp(-12.0, 12.0);
-      if (g.abs() > 0.05) {
-        filters.add(
-            'equalizer=f=${freqs[i]}:width_type=o:w=1:g=${g.toStringAsFixed(1)}');
-      }
-    }
-    final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
-    for (final p in _players) {
-      final platform = p.platform;
-      if (platform is NativePlayer) {
-        await platform.setProperty('af', af);
-      }
     }
   }
 

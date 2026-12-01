@@ -157,7 +157,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
-        const SingleActivator(LogicalKeyboardKey.space): playback.togglePlayPause,
       },
       child: Focus(
         autofocus: true,
