@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/album.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/cover_service.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
+import 'package:shash_music/ui/widgets/cover_image.dart';
 
 /// Grid view of album cards for the ALBUMS tab.
 class AlbumsView extends StatefulWidget {
@@ -24,13 +25,20 @@ class AlbumsView extends StatefulWidget {
   State<AlbumsView> createState() => _AlbumsViewState();
 }
 
-class _AlbumsViewState extends State<AlbumsView> {
+class _AlbumsViewState extends State<AlbumsView>
+    with AutomaticKeepAliveClientMixin {
   List<Album> _albums = [];
+  List<Album> _visible = [];
   bool _loading = true;
   String _sortBy = 'Title';
   bool _ascending = true;
   late ScannerService _scanner;
   bool _wasScanning = false;
+  final ScrollController _scrollController = ScrollController();
+  int _lastPrecacheIndex = -1;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -41,13 +49,35 @@ class _AlbumsViewState extends State<AlbumsView> {
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
+    _scrollController.addListener(_onScroll);
     _loadAlbums();
   }
 
   @override
+  void didUpdateWidget(covariant AlbumsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      setState(() => _visible = _sorted(_albums));
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _visible.isEmpty) return;
+    final approxRow = (_scrollController.offset / 240).floor();
+    final startIdx = (approxRow * 5).clamp(0, _visible.length);
+    if ((startIdx - _lastPrecacheIndex).abs() < 5) return;
+    _lastPrecacheIndex = startIdx;
+    final end = (startIdx + 12).clamp(0, _visible.length);
+    for (var i = startIdx; i < end; i++) {
+      CoverThumbnailService.precache(context, _visible[i].coverPath, targetWidth: 400);
+    }
   }
 
   void _onScannerChanged() {
@@ -62,7 +92,8 @@ class _AlbumsViewState extends State<AlbumsView> {
     final list = await context.read<LibraryService>().getAlbums();
     if (!mounted) return;
     setState(() {
-      _albums = _sorted(list);
+      _albums = list;
+      _visible = _sorted(list);
       _loading = false;
     });
   }
@@ -117,8 +148,9 @@ class _AlbumsViewState extends State<AlbumsView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isScanning = context.watch<ScannerService>().isScanning;
-    final visible = _sorted(_albums);
+    final visible = _visible;
 
     return Stack(
       children: [
@@ -134,14 +166,14 @@ class _AlbumsViewState extends State<AlbumsView> {
                 context.read<SettingsService>().setTabSort('albums', v);
                 setState(() {
                   _sortBy = v;
-                  _albums = _sorted(_albums);
+                  _visible = _sorted(_albums);
                 });
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('albums', asc);
                 setState(() {
                   _ascending = asc;
-                  _albums = _sorted(_albums);
+                  _visible = _sorted(_albums);
                 });
               },
             ),
@@ -155,6 +187,7 @@ class _AlbumsViewState extends State<AlbumsView> {
                           onAddFolder: _addFolderAndScan,
                         )
                       : GridView.builder(
+                          controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -211,7 +244,13 @@ class _AlbumCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _buildCover(colorScheme)),
+            Expanded(
+              child: CoverImage(
+                coverPath: album.coverPath,
+                cacheWidth: 400,
+                iconSize: 48,
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
               child: Column(
@@ -248,28 +287,5 @@ class _AlbumCard extends StatelessWidget {
       return '$artist • ${album.year}';
     }
     return artist;
-  }
-
-  Widget _buildCover(ColorScheme cs) {
-    if (album.coverPath != null && album.coverPath!.isNotEmpty) {
-      return Image.file(
-        File(album.coverPath!),
-        fit: BoxFit.cover,
-        cacheWidth: 300,
-        errorBuilder: (_, _, _) => _placeholder(cs),
-      );
-    }
-    return _placeholder(cs);
-  }
-
-  Widget _placeholder(ColorScheme cs) {
-    return Container(
-      color: cs.surfaceContainerHighest,
-      child: Icon(
-        Icons.music_note,
-        size: 48,
-        color: cs.onSurface.withValues(alpha: 0.2),
-      ),
-    );
   }
 }

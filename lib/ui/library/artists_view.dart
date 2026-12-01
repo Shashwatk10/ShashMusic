@@ -26,13 +26,18 @@ class ArtistsView extends StatefulWidget {
   State<ArtistsView> createState() => _ArtistsViewState();
 }
 
-class _ArtistsViewState extends State<ArtistsView> {
+class _ArtistsViewState extends State<ArtistsView>
+    with AutomaticKeepAliveClientMixin {
   List<Artist> _artists = [];
+  List<Artist> _visible = [];
   bool _loading = true;
   String _sortBy = 'A to Z';
   bool _ascending = true;
   late ScannerService _scanner;
   bool _wasScanning = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -44,6 +49,14 @@ class _ArtistsViewState extends State<ArtistsView> {
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArtistsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      setState(() => _visible = _sorted(_artists));
+    }
   }
 
   @override
@@ -62,7 +75,8 @@ class _ArtistsViewState extends State<ArtistsView> {
     final list = await context.read<LibraryService>().getArtists();
     if (!mounted) return;
     setState(() {
-      _artists = _sorted(list);
+      _artists = list;
+      _visible = _sorted(list);
       _loading = false;
     });
   }
@@ -104,8 +118,9 @@ class _ArtistsViewState extends State<ArtistsView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isScanning = context.watch<ScannerService>().isScanning;
-    final visible = _sorted(_artists);
+    final visible = _visible;
 
     return Stack(
       children: [
@@ -119,11 +134,17 @@ class _ArtistsViewState extends State<ArtistsView> {
               onShuffle: () => _playAll(shuffle: true),
               onSortChanged: (v) {
                 context.read<SettingsService>().setTabSort('artists', v);
-                setState(() => _sortBy = v);
+                setState(() {
+                  _sortBy = v;
+                  _visible = _sorted(_artists);
+                });
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('artists', asc);
-                setState(() => _ascending = asc);
+                setState(() {
+                  _ascending = asc;
+                  _visible = _sorted(_artists);
+                });
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),

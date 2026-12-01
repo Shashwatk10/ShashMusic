@@ -28,6 +28,18 @@ class NowPlayingBackground extends StatefulWidget {
   final NowPlayingBgMode mode;
   final String? userImagePath;
 
+  static ui.FragmentProgram? _cachedProgram;
+
+  /// Pre-compiles the fluid shader at startup so opening Now Playing has zero
+  /// shader compilation hitch.
+  static Future<void> warmUp() async {
+    if (_cachedProgram != null) return;
+    try {
+      _cachedProgram =
+          await ui.FragmentProgram.fromAsset('shaders/fluid_bg.frag');
+    } catch (_) {}
+  }
+
   @override
   State<NowPlayingBackground> createState() => _NowPlayingBackgroundState();
 }
@@ -57,15 +69,19 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       value: 1.0,
     );
     _ticker = createTicker(_onTick)..start();
-    _loadShader();
+    if (NowPlayingBackground._cachedProgram != null) {
+      _shader = NowPlayingBackground._cachedProgram!.fragmentShader();
+    } else {
+      _loadShader();
+    }
     _updatePalette(widget.coverPath);
   }
 
   Future<void> _loadShader() async {
     try {
-      final program =
-          await ui.FragmentProgram.fromAsset('shaders/fluid_bg.frag');
-      if (mounted) {
+      await NowPlayingBackground.warmUp();
+      final program = NowPlayingBackground._cachedProgram;
+      if (mounted && program != null) {
         setState(() {
           _shader = program.fragmentShader();
         });

@@ -9,6 +9,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/audio_service.dart';
+import 'package:shash_music/services/palette_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/services/smtc_service.dart';
@@ -124,7 +125,20 @@ class PlaybackService extends ChangeNotifier {
       _db?.addToHistory(track.id);
     }
     saveState();
+    _prewarmPalettes();
     await _audio.play(track.filePath);
+  }
+
+  void _prewarmPalettes() {
+    final cur = _queue.currentTrack;
+    if (cur != null) {
+      PaletteService.extractPalette(cur.coverPath);
+    }
+    final q = _queue.queue;
+    final nextIdx = _queue.currentIndex + 1;
+    if (nextIdx >= 0 && nextIdx < q.length) {
+      PaletteService.extractPalette(q[nextIdx].coverPath);
+    }
   }
 
   Future<void> play(Track track) async {
@@ -240,6 +254,7 @@ class PlaybackService extends ChangeNotifier {
         _position = pos;
         positionNotifier.value = pos;
         _duration = current.duration;
+        _prewarmPalettes();
         await _audio.preparePaused(current.filePath, pos);
       }
       notifyListeners();

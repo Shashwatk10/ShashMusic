@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/cover_service.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
+import 'package:shash_music/ui/widgets/cover_image.dart';
 
 /// Table and grid views of tracks for the TRACKS tab.
 class TracksView extends StatefulWidget {
@@ -24,8 +25,10 @@ class TracksView extends StatefulWidget {
   State<TracksView> createState() => _TracksViewState();
 }
 
-class _TracksViewState extends State<TracksView> {
+class _TracksViewState extends State<TracksView>
+    with AutomaticKeepAliveClientMixin {
   List<Track> _tracks = [];
+  List<Track> _visible = [];
   bool _loading = true;
   String _sortBy = 'Title';
   bool _ascending = true;
@@ -33,6 +36,11 @@ class _TracksViewState extends State<TracksView> {
   final Set<int> _selectedIds = <int>{};
   late ScannerService _scanner;
   bool _wasScanning = false;
+  final ScrollController _scrollController = ScrollController();
+  int _lastPrecacheIndex = -1;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -44,13 +52,38 @@ class _TracksViewState extends State<TracksView> {
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
+    _scrollController.addListener(_onScroll);
     _loadTracks();
   }
 
   @override
+  void didUpdateWidget(covariant TracksView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      setState(() => _visible = _sorted(_tracks));
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _visible.isEmpty) return;
+    final approxIdx = _gridView
+        ? (_scrollController.offset / 86).floor() * 4
+        : (_scrollController.offset / 52).floor();
+    final startIdx = approxIdx.clamp(0, _visible.length);
+    if ((startIdx - _lastPrecacheIndex).abs() < 6) return;
+    _lastPrecacheIndex = startIdx;
+    final end = (startIdx + 14).clamp(0, _visible.length);
+    final w = _gridView ? 148 : 104;
+    for (var i = startIdx; i < end; i++) {
+      CoverThumbnailService.precache(context, _visible[i].coverPath, targetWidth: w);
+    }
   }
 
   void _onScannerChanged() {
@@ -65,7 +98,8 @@ class _TracksViewState extends State<TracksView> {
     final list = await context.read<LibraryService>().getTracks();
     if (!mounted) return;
     setState(() {
-      _tracks = _sorted(list);
+      _tracks = list;
+      _visible = _sorted(list);
       _loading = false;
     });
   }
@@ -138,8 +172,9 @@ class _TracksViewState extends State<TracksView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isScanning = context.watch<ScannerService>().isScanning;
-    final visible = _sorted(_tracks);
+    final visible = _visible;
 
     return Stack(
       children: [
@@ -168,14 +203,14 @@ class _TracksViewState extends State<TracksView> {
                 context.read<SettingsService>().setTabSort('tracks', v);
                 setState(() {
                   _sortBy = v;
-                  _tracks = _sorted(_tracks);
+                  _visible = _sorted(_tracks);
                 });
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('tracks', asc);
                 setState(() {
                   _ascending = asc;
-                  _tracks = _sorted(_tracks);
+                  _visible = _sorted(_tracks);
                 });
               },
             ),
@@ -224,6 +259,7 @@ class _TracksViewState extends State<TracksView> {
                 _HeaderRow(cols: cols),
                 Expanded(
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.only(bottom: 72),
                     itemCount: visible.length,
                     itemExtent: 52,
@@ -256,6 +292,7 @@ class _TracksViewState extends State<TracksView> {
         final width = constraints.maxWidth;
         final crossAxisCount = (width / 330).floor().clamp(1, 5);
         return GridView.builder(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -727,26 +764,9 @@ class _HoverLinkTextState extends State<_HoverLinkText> {
 }
 
 Widget _buildTrackCover(Track track, ColorScheme cs, {required int cacheSize}) {
-  if (track.coverPath != null && track.coverPath!.isNotEmpty) {
-    return Image.file(
-      File(track.coverPath!),
-      fit: BoxFit.cover,
-      cacheWidth: cacheSize,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => _coverPlaceholder(cs),
-    );
-  }
-  return _coverPlaceholder(cs);
-}
-
-Widget _coverPlaceholder(ColorScheme cs) {
-  return Container(
-    color: cs.surfaceContainerHighest,
-    alignment: Alignment.center,
-    child: Icon(
-      Icons.music_note,
-      size: 20,
-      color: cs.onSurface.withValues(alpha: 0.3),
-    ),
+  return CoverImage(
+    coverPath: track.coverPath,
+    cacheWidth: cacheSize,
+    iconSize: 20,
   );
 }

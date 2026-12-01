@@ -13,8 +13,9 @@ import 'package:shash_music/data/models/playlist.dart';
 /// SQLite-backed database for the music library.
 class AppDatabase {
   final Database _db;
+  final String dbPath;
 
-  AppDatabase(String dbPath) : _db = sqlite3.open(dbPath) {
+  AppDatabase(this.dbPath) : _db = sqlite3.open(dbPath) {
     _db.execute('PRAGMA busy_timeout = 2000');
     try {
       _db.execute('PRAGMA journal_mode = WAL');
@@ -25,6 +26,12 @@ class AppDatabase {
     _createTables();
     _ensureBuiltInPlaylists();
     _migrate();
+  }
+
+  /// Opens a read-only handle for off-UI-isolate queries (no DDL/migrations).
+  AppDatabase.readOnly(this.dbPath)
+      : _db = sqlite3.open(dbPath, mode: OpenMode.readOnly) {
+    _db.execute('PRAGMA busy_timeout = 2000');
   }
 
   // ---------------------------------------------------------------------------

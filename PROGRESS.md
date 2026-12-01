@@ -1,3 +1,20 @@
+# Shash Music — Progress (v1.0.0)
+
+## Status: Section 1 (Smoothness) complete on branch `v1.0`
+
+## v1.0.0 Checklist
+- [x] **1. Smoothness** — *fixed (profile DevTools frame-time capture on 658 FLACs needs manual check)*: `CoverThumbnailService` disk-cached thumbnails + scroll precaching + `CoverImage` fade-in (`PERF.md`), `LibraryService` off-UI-isolate `AppDatabase.readOnly` queries, `FoldersView` off-UI-isolate directory listing, precomputed `_visible` lists outside `build()`, `AutomaticKeepAliveClientMixin` on all 5 tabs, `NowPlayingBackground.warmUp()` shader warmup, `PlaybackService` current+next palette prewarming.
+- [ ] **2. Fluid background** — *not started*
+- [ ] **3. Bugs (pitch, lyrics cache, online lyrics default, floating window, tracks checkbox)** — *not started*
+- [ ] **4. Hover and click feedback** — *not started*
+- [ ] **5. Header, navigation, tags** — *not started*
+- [ ] **6. Search** — *not started*
+- [ ] **7. Sorting** — *not started*
+- [ ] **8. Lyrics and Now Playing** — *not started*
+- [ ] **9. Finish** — *not started*
+
+---
+
 # Shash Music — Progress (v0.2)
 
 ## Status: v0.2 Complete (ready for manual Windows verification) on branch `v0.2` (baseline: `v0.1-baseline`)
