@@ -35,6 +35,14 @@ class TitleBar extends StatefulWidget {
 class _TitleBarState extends State<TitleBar> {
   bool _isMaximized = false;
   bool _closeHovered = false;
+  bool _searchExpanded = false;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -158,78 +166,105 @@ class _TitleBarState extends State<TitleBar> {
               ),
               const SizedBox(width: 14),
 
-              // Library tabs.
-              Flexible(
-                fit: FlexFit.loose,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(widget.tabs.length, (i) {
-                      final isActive = i == widget.currentTabIndex;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: _TabButton(
-                          label: widget.tabs[i],
-                          isActive: isActive,
-                          onTap: () => widget.onTabChanged(i),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ),
-
-              const Spacer(),
-
-              // Search box (~280x40 at 1440x900, shrinks gracefully on narrow windows).
-              LayoutBuilder(
-                builder: (context, _) {
-                  final winW = MediaQuery.sizeOf(context).width;
-                  final searchW = winW >= 1200
-                      ? 280.0
-                      : winW >= 960
-                          ? 220.0
-                          : (winW * 0.18).clamp(110.0, 180.0);
-                  return SizedBox(
-                    width: searchW,
-                    height: 40,
-                    child: TextField(
-                      onChanged: widget.onSearchChanged,
-                      style: theme.textTheme.bodyMedium,
-                      decoration: InputDecoration(
-                        hintText: 'Search your music…',
-                        hintStyle: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                        prefixIcon: Icon(Icons.search,
-                            size: 18,
-                            color: colorScheme.onSurface.withValues(alpha: 0.5)),
-                        prefixIconConstraints:
-                            const BoxConstraints(minWidth: 36),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.5),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: colorScheme.outline.withValues(alpha: 0.25)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                        isDense: true,
-                      ),
+              // Library tabs — never clipped; search shrinks/collapses first.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(widget.tabs.length, (i) {
+                  final isActive = i == widget.currentTabIndex;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: _TabButton(
+                      label: widget.tabs[i],
+                      isActive: isActive,
+                      onTap: () => widget.onTabChanged(i),
                     ),
                   );
-                },
+                }),
+              ),
+
+              const SizedBox(width: 12),
+
+              // Search box: shrinks first, collapses to an icon when narrow.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final avail = constraints.maxWidth;
+                    if (avail < 140 && !_searchExpanded) {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: _TitleBarIconButton(
+                          tooltip: 'Search',
+                          onPressed: () =>
+                              setState(() => _searchExpanded = true),
+                          child: Icon(
+                            Icons.search,
+                            size: 18,
+                            color: colorScheme.onSurface.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      );
+                    }
+                    final targetW = avail.clamp(80.0, 280.0);
+                    return Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: targetW,
+                        height: 40,
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: _searchExpanded && avail < 140,
+                          onChanged: widget.onSearchChanged,
+                          style: theme.textTheme.bodyMedium,
+                          decoration: InputDecoration(
+                            hintText: 'Search your music…',
+                            hintStyle: theme.textTheme.bodySmall?.copyWith(
+                              color:
+                                  colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
+                            prefixIcon: Icon(Icons.search,
+                                size: 18,
+                                color: colorScheme.onSurface
+                                    .withValues(alpha: 0.5)),
+                            prefixIconConstraints:
+                                const BoxConstraints(minWidth: 34),
+                            suffixIcon: _searchExpanded
+                                ? IconButton(
+                                    icon: const Icon(Icons.close, size: 16),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      widget.onSearchChanged?.call('');
+                                      setState(() => _searchExpanded = false);
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(
+                                  color: colorScheme.outline
+                                      .withValues(alpha: 0.25)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide:
+                                  BorderSide(color: colorScheme.primary),
+                            ),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
               const SizedBox(width: 8),
 
@@ -320,7 +355,7 @@ class _TabButton extends StatelessWidget {
       mouseCursor: SystemMouseCursors.click,
       hoverDuration: const Duration(milliseconds: 120),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Text(
           label,
           style: TextStyle(

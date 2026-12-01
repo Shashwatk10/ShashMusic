@@ -99,14 +99,14 @@ void main(List<String> args) async {
 
   final savedSize = di != null && di.settingsService.hasWindowState
       ? Size(
-          di.settingsService.windowWidth.clamp(960.0, 3840.0),
-          di.settingsService.windowHeight.clamp(600.0, 2160.0),
+          di.settingsService.windowWidth.clamp(800.0, 3840.0),
+          di.settingsService.windowHeight.clamp(560.0, 2160.0),
         )
       : const Size(1440, 900);
 
   final windowOptions = WindowOptions(
     size: savedSize,
-    minimumSize: const Size(960, 600),
+    minimumSize: const Size(800, 560),
     backgroundColor: const Color(0xFF141318),
     title: 'Shash Music',
     titleBarStyle: TitleBarStyle.hidden,
