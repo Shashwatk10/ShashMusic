@@ -72,7 +72,15 @@ class _NowPlayingBackgroundState extends State<NowPlayingBackground>
       duration: const Duration(milliseconds: 750),
       value: 1.0,
     );
-    _updatePalette(widget.coverPath);
+    final cached = PaletteService.getCachedPalette(widget.coverPath);
+    if (cached != null) {
+      _currPalette = cached;
+      final mesh = PaletteService.meshColorsFrom(cached);
+      _fromMesh = mesh;
+      _currMesh = mesh;
+    } else {
+      _updatePalette(widget.coverPath);
+    }
   }
 
   @override

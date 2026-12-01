@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/core/constants.dart';
-import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
@@ -31,30 +30,13 @@ import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
 
-  /// Pushes [NowPlayingScreen] with a rising slide-up + Hero cover transition.
+  /// Pushes [NowPlayingScreen] with an instant switch in both directions.
   static Route<void> route(BuildContext context) {
-    final duration = AppMotion.duration(context, baseMs: 360);
     return PageRouteBuilder<void>(
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
+      opaque: true,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
       pageBuilder: (_, _, _) => const NowPlayingScreen(),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: AppMotion.decelerate,
-          reverseCurve: AppMotion.accelerate,
-        );
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.14),
-            end: Offset.zero,
-          ).animate(curved),
-          child: FadeTransition(
-            opacity: curved,
-            child: child,
-          ),
-        );
-      },
     );
   }
 
@@ -458,34 +440,31 @@ class _TrackHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Hero(
-          tag: 'now_playing_cover',
-          child: Container(
-            width: AppConstants.nowPlayingCoverSize,
-            height: AppConstants.nowPlayingCoverSize,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white, width: 5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: track.coverPath != null && track.coverPath!.isNotEmpty
-                  ? Image.file(
-                      File(track.coverPath!),
-                      fit: BoxFit.cover,
-                      cacheWidth: 500,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => _coverPlaceholder(),
-                    )
-                  : _coverPlaceholder(),
-            ),
+        Container(
+          width: AppConstants.nowPlayingCoverSize,
+          height: AppConstants.nowPlayingCoverSize,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white, width: 5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: track.coverPath != null && track.coverPath!.isNotEmpty
+                ? Image.file(
+                    File(track.coverPath!),
+                    fit: BoxFit.cover,
+                    cacheWidth: 500,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => _coverPlaceholder(),
+                  )
+                : _coverPlaceholder(),
           ),
         ),
         const SizedBox(width: 24),

@@ -22,6 +22,12 @@ class PaletteService {
 
   static final Map<String, List<Color>> _cache = {};
 
+  /// Returns the cached palette synchronously if already extracted, or `null`.
+  static List<Color>? getCachedPalette(String? coverPath) {
+    if (coverPath == null || coverPath.isEmpty) return defaultPalette;
+    return _cache[coverPath];
+  }
+
   static Future<List<Color>> extractPalette(String? coverPath) async {
     if (coverPath == null || coverPath.isEmpty) return defaultPalette;
     final cached = _cache[coverPath];
