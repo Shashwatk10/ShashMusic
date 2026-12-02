@@ -35,12 +35,9 @@
 
 ## 📥 Download
 
-Get the latest release from the **[Releases page](../../releases/latest)**.
+Get the latest portable release from the **[Releases page](../../releases/latest)**, or [build it from source](#-build-from-source) below.
 
-| Package | How to run |
-| --- | --- |
-| **Installer** *(if listed)* | Run the setup executable. |
-| **Portable** | Extract the full `.zip` archive, then launch `shash_music.exe`. |
+- **Portable:** extract the full `.zip` archive, then launch `shash_music.exe`.
 
 > [!NOTE]
 > Requires **64-bit Windows (10/11)**. Because builds are not code-signed, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway** only if you downloaded it from this repository.
