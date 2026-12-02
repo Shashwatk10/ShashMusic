@@ -3,8 +3,16 @@ reference/
 build/
 dist/
 .dart_tool/
-shash-music-final-prompt.md
-shash-music-v0.2-fix-prompt.md
+*-prompt.md
+PUBLISH_PROMPT.md
+PROGRESS.md
+CRASHES.md
+PERF.md
+RELEASE_NOTES_*.md
+assets/branding/logo-original.png
+*.log
+*.db
+*.dmp
 
 # Flutter/Dart
 .dart_tool/

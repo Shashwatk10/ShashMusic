@@ -1,7 +1,5 @@
-# Security Policy
+# Security
 
-## Reporting a Vulnerability
+If you find a security or data-safety bug (such as tag-writing corruption or path handling issues), please open a private GitHub Security Advisory or an issue without personal files.
 
-If you discover a security or data-safety issue (such as tag-writing corruption or path handling bugs), please report it privately via GitHub Security Advisories or open an issue without including sensitive personal files.
-
-Please note that Shash Music is a purely local offline player; its only optional network feature is querying `https://lrclib.net` for lyrics when explicitly enabled by the user.
+Shash Music runs offline; the only optional network feature is fetching lyrics from `https://lrclib.net` when enabled in Settings.

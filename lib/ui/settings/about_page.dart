@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:shash_music/core/constants.dart';
 
-/// About page matching `reference/26-about.png`.
+/// About page showing app info, stats, and legal notices.
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 

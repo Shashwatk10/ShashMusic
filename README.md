@@ -1,121 +1,62 @@
-<div align="center">
-
-<img src="assets/branding/logo.png" width="124" alt="Shash Music Logo" />
-
-<h1>Shash Music</h1>
-
-<p><strong>A fast, local-first, offline music player for Windows — your music stays on your PC.</strong></p>
-
-<p>
-  <a href="../../releases/latest">
-    <img src="https://img.shields.io/badge/Download-v1.0.0-4CAF50?style=for-the-badge&logo=windows&logoColor=white" alt="Download v1.0.0" />
-  </a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=for-the-badge" alt="Windows 10/11 x64" />
-  <img src="https://img.shields.io/badge/Built%20with-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Built with Flutter" />
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL--3.0--only-blue?style=for-the-badge" alt="GPL-3.0-only" />
-  </a>
+<p align="center">
+  <img src="assets/branding/logo.png" width="112" alt="Shash Music logo" />
 </p>
 
-<p>
-  <a href="#-download">Download</a> •
-  <a href="#-screenshots">Screenshots</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-privacy">Privacy</a> •
-  <a href="#-build-from-source">Build from Source</a>
+<h1 align="center">Shash Music</h1>
+
+<p align="center">
+  A local-first, offline music player for Windows built with Flutter. Your music stays on your PC.
 </p>
 
-<br/>
+![Albums](docs/screenshots/albums.png)
 
-<img src="docs/screenshots/albums.png" alt="Shash Music Albums Library" width="92%" />
+## Download
 
-</div>
+Get the portable build from the [Releases page](../../releases/latest), or [build from source](#build-from-source) below.
 
----
+- Extract the full `.zip` archive to a folder and run `shash_music.exe`.
 
-## 📥 Download
+Requires 64-bit Windows (10 or 11). Because the app is not code-signed, Windows SmartScreen may show a warning ("Windows protected your PC"). Choose **More info**, then **Run anyway**, only if you downloaded it from this repository.
 
-Get the latest portable release from the **[Releases page](../../releases/latest)**, or [build it from source](#-build-from-source) below.
+## Screenshots
 
-- **Portable:** extract the full `.zip` archive, then launch `shash_music.exe`.
+| Now Playing | Album | Artist |
+| --- | --- | --- |
+| ![Now Playing](docs/screenshots/now-playing.png) | ![Album page](docs/screenshots/album-page.png) | ![Artist page](docs/screenshots/artist-page.png) |
 
-> [!NOTE]
-> Requires **64-bit Windows (10/11)**. Because builds are not code-signed, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway** only if you downloaded it from this repository.
+## Features
 
----
+**Library**
+- Scan local music folders (FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, WV)
+- Albums, Tracks, Artists, Folders, and Playlists views
+- Search grouped into albums, artists, and tracks
+- Sort by Date Added, Year, or A-Z (ascending or descending)
+- Custom playlists, Liked songs, and listening history (plus M3U/M3U8 import and export)
+- Built-in tag editor
 
-## 🖼️ Screenshots
+**Now Playing**
+- Moving fluid background coloured from the album art, plus solid colour and custom image modes
+- Synced lyrics read from your files and local `.lrc` sidecars, with font, size, colour, and alignment settings
+- Optional online lyrics from [LRCLIB](https://lrclib.net) (off by default)
+- Wave seek bar, queue, shuffle, repeat, and borderless fullscreen
 
-| Now Playing | Album View | Artist View |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/now-playing.png" alt="Now Playing" /> | <img src="docs/screenshots/album-page.png" alt="Album page" /> | <img src="docs/screenshots/artist-page.png" alt="Artist page" /> |
+**Audio**
+- Playback powered by libmpv
+- 10-band equalizer, speed and pitch control, crossfade, ReplayGain, volume boost, and sleep timer
 
----
+**Windows**
+- Media keys and Windows media controls
+- Remembers your settings, last song, queue, and window size/position
+- Accent colours and dark themes
+- Miniplayer preview card (full miniplayer coming in a later update)
 
-## ✨ Features
+## Privacy
 
-<table>
-<tr>
-<td width="50%" valign="top">
+No accounts, no ads, no analytics, and no payments. Everything stays on your PC in `%LOCALAPPDATA%\ShashMusic`. The only optional network feature is online lyrics, which stays off until you turn it on. See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
 
-<h3>📚 Library & Discovery</h3>
+## Build from source
 
-- Scan local music folders (FLAC, MP3, M4A, AAC, OGG, Opus, WAV, and more)
-- **Albums**, **Tracks**, **Artists**, **Folders**, and **Playlists** views
-- Unified search grouped into **Albums**, **Artists**, and **Tracks**
-- Sort by **Date Added**, **Year**, or **A-Z** (ascending or descending)
-- Custom playlists, **Liked songs**, and listening history
-- Built-in **Tag Editor** accessible directly from the header
-
-</td>
-<td width="50%" valign="top">
-
-<h3>🎨 Now Playing & Lyrics</h3>
-
-- Moving **fluid background** coloured from album art, plus solid colour and custom image modes
-- Synced lyrics read from embedded tags and local `.lrc` files
-- Customizable lyric **font** (system font picker), **size**, **colour**, and **alignment**
-- Optional online lyrics via [LRCLIB](https://lrclib.net) (**off by default**)
-- **Wave seek bar**, queue, shuffle, repeat, and borderless **fullscreen**
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-<h3>🎧 Audio Engine</h3>
-
-- Powered by **libmpv** for reliable high-res playback
-- **10-band Equalizer** and independent **speed & pitch** control
-- **Crossfade**, **ReplayGain**, volume boost, and **sleep timer**
-
-</td>
-<td width="50%" valign="top">
-
-<h3>🪟 Windows Integration</h3>
-
-- **Media keys** and Windows media controls (SMTC)
-- Remembers your **settings**, **last song**, **queue**, and **window state**
-- Custom **accent colours** and dark themes
-- *Coming later:* Miniplayer
-
-</td>
-</tr>
-</table>
-
----
-
-## 🔒 Privacy
-
-No accounts, no ads, no analytics, and no payments. Your library, playlists, and settings stay locally on your PC. The only optional network feature is online lyrics, which remains off until you enable it.
-
-See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md) for full details.
-
----
-
-## 🛠️ Build from Source
-
-**Prerequisites:** Windows 10/11 x64, the Flutter version pinned in [`.github/workflows`](.github/workflows/windows-build.yml), and Visual Studio with **Desktop development with C++**.
+You need 64-bit Windows, the Flutter version pinned in [`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml), and Visual Studio with **Desktop development with C++**.
 
 ```bash
 flutter pub get
@@ -123,24 +64,18 @@ flutter test
 flutter build windows --release
 ```
 
-The compiled app is output to `build\windows\x64\runner\Release\`.
+The app is built in `build\windows\x64\runner\Release\`.
 
----
-
-## 💡 Inspiration
+## Inspiration
 
 Inspired by [Harmonoid](https://github.com/harmonoid/harmonoid), one of the best music players. Shash Music is an independent project with its own code and assets. It is not affiliated with or endorsed by Harmonoid.
 
----
+## Author
 
-## 👤 Author
+Made by **Shashwat Kushwaha**: [GitHub](https://github.com/Shashwatk10) · [LinkedIn](https://www.linkedin.com/in/shashwat-kushwaha/)
 
-Made by **Shashwat Kushwaha** — [GitHub](https://github.com/Shashwatk10) · [LinkedIn](https://www.linkedin.com/in/shashwat-kushwaha/)
+## License
 
----
-
-## 📄 License
-
-Licensed under [GPL-3.0-only](LICENSE). Third-party components and notices are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
+[GPL-3.0-only](LICENSE). Third-party components are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 
 Album artwork and lyrics visible in screenshots belong to their respective owners and are not covered by this license.

@@ -19,7 +19,7 @@ import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/widgets/app_interactive.dart';
 import 'package:shash_music/ui/widgets/cover_image.dart';
 
-/// Unified search results view (`reference/34-harmonoid-search-header.png`)
+/// Search results view grouped into albums, artists, and tracks.
 /// displayed over the current library tab while typing in the search bar.
 class SearchResultsView extends StatefulWidget {
   const SearchResultsView({super.key, required this.query});

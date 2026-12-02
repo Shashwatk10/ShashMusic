@@ -14,7 +14,7 @@ import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/artist_genre_page.dart';
 import 'package:shash_music/ui/widgets/tag_editor_dialog.dart';
 
-/// Shared navigation & metadata link helpers (section 5A).
+/// Shared navigation and metadata link helpers.
 class MetadataNavigation {
   MetadataNavigation._();
 
@@ -142,7 +142,7 @@ class _MetadataLinkState extends State<_MetadataLink> {
   }
 }
 
-/// Shows the standard Track context menu in the required order (section 5).
+/// Shows the track context menu.
 Future<void> showTrackContextMenu({
   required BuildContext context,
   required Track track,

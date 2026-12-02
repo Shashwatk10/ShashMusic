@@ -16,7 +16,7 @@ import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 
-/// Playlists tab (`09-playlists.png`): built-in Liked songs & History,
+/// Playlists tab with Liked songs, History, and user playlists.
 /// custom playlists, M3U import/export, and floating create button.
 class PlaylistsView extends StatefulWidget {
   const PlaylistsView({super.key});

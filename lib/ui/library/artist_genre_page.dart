@@ -15,7 +15,7 @@ import 'package:shash_music/ui/library/album_page.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 
-/// Shared detail page for an Artist (`06-artist-page.png`) or a Genre (5A).
+/// Detail page for an artist or genre.
 class ArtistGenrePage extends StatefulWidget {
   const ArtistGenrePage.artist({
     super.key,

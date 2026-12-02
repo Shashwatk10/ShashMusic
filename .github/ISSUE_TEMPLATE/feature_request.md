@@ -1,12 +1,11 @@
 ---
 name: Feature request
-about: Suggest an improvement for Shash Music
+about: Suggest a feature or improvement
 title: "[Feature] "
 labels: enhancement
 ---
 
-**Describe the feature**
-What would you like Shash Music to do?
+**What would you like to see?**
 
-**Additional context**
-Keep in mind Shash Music is local-first, offline-capable, and free open-source software (GPL-3.0-only).
+**Notes**
+Shash Music is an offline-first Windows player licensed under GPL-3.0-only.
