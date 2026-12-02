@@ -38,7 +38,7 @@ class LrclibService {
         fetched_at    INTEGER NOT NULL
       );
     ''');
-    // Migrate existing v0.1/v0.2 lyrics_cache tables without wiping.
+    // Keep existing cached lyrics when upgrading older database schemas.
     final cols = _db.select('PRAGMA table_info(lyrics_cache)');
     final hasIsOnline = cols.any((r) => r['name'] == 'is_online');
     if (!hasIsOnline) {

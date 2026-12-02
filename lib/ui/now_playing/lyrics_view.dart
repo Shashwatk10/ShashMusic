@@ -174,7 +174,7 @@ class _LyricsViewState extends State<LyricsView> {
       _ => Alignment.centerLeft,
     };
 
-    // Harmonoid-style sizing: small dim inactive lines, ~1.8x pure white active line,
+    // Keep inactive lines small and dim, with the active line ~1.8x larger in white,
     // no shadow or outline.
     final inactiveSize = settings.lyricsFontSizeMin.clamp(14.0, 24.0);
     final activeSize = (inactiveSize * 1.8).clamp(26.0, 56.0);

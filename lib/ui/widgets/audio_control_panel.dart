@@ -10,7 +10,7 @@ import 'package:shash_music/services/audio_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 
-/// Audio control panel popup (`reference/13-audio-panel.png`):
+/// Audio control panel popup for speed, pitch, crossfade, ReplayGain, and EQ.
 /// Speed, Pitch, Volume boost, Crossfade, ReplayGain, Pre-amp, Exclusive audio,
 /// Equalizer & Sleep timer.
 class AudioControlPanel extends StatefulWidget {

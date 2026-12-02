@@ -16,7 +16,7 @@ import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 
-/// Folder browser for the FOLDERS tab (`08-folders.png`).
+/// Folder browser for the Folders tab.
 class FoldersView extends StatefulWidget {
   const FoldersView({super.key});
 

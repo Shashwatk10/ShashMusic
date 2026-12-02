@@ -17,7 +17,7 @@ import 'package:shash_music/ui/library/track_menu.dart';
 import 'package:shash_music/ui/widgets/app_interactive.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 
-/// Album detail page matching `reference/07-album-page.png`.
+/// Album detail page showing cover art, metadata, and track list.
 class AlbumPage extends StatefulWidget {
   const AlbumPage({super.key, required this.album});
 

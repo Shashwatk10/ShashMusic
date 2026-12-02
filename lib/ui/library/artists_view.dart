@@ -16,7 +16,7 @@ import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/artist_genre_page.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 
-/// Grid view of circular artist cards for the ARTISTS tab (`05-artists.png`).
+/// Grid view of artist cards for the Artists tab.
 class ArtistsView extends StatefulWidget {
   const ArtistsView({super.key, this.searchQuery = ''});
 
