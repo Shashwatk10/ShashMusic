@@ -1,31 +1,29 @@
 # Changelog
 
-## [1.0.0] - 2026-12-01
-### Added
-- Unified debounced (150 ms) off-UI-isolate Search overlay showing Albums, Artists, and bordered Tracks sections over the active tab without losing scroll position.
-- Slim 30 px title bar (window controls + empty-space drag/double-click only) and 56 px header row opening on TRACKS by default, with `280×40` search bar, Miniplayer frosted-glass notice dialog, Tag Editor button (current track or searchable track picker), and Settings.
-- Dynamic `SystemFontService` (`FontLoader`) discovering both system-wide and per-user (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`) fonts with family grouping, live preview, and safe fallback.
-- `+` (Add to playlist) button in Now Playing controls after Repeat, and "Open audio file" moved to Settings.
-- Shared 120 ms hover/press/pointer-cursor feedback (`AppInteractive` + theme tokens) with distinct playing-track highlight and zero layout shift.
+## [1.0.0] - 2026-12-02
+The first stable release.
 
-### Fixed & Optimized
-- Replaced the Now Playing fluid background with `mesh_gradient` (`AnimatedMeshGradient`), custom 4-colour dark/monochrome palette mapping (`luminance < 0.5`), smooth crossfades dropping old layers, and automatic pause when hidden or minimized.
-- Added disk-cached cover thumbnails (`CoverThumbnailService`), scroll-ahead precaching, `CoverImage` fade-in without layout shift, off-UI-isolate SQLite reads (`AppDatabase.readOnly`), off-UI-isolate folder listing, precomputed sorted/filtered lists, and `AutomaticKeepAliveClientMixin` across all 5 tabs (`PERF.md`).
-- Fixed pitch control via `PlayerConfiguration(pitch: true)` on both main and crossfade players with unified `audio-pitch-correction`/`speed`/`scaletempo:scale` + `lavfi` EQ filter chain.
-- Fixed "Clear downloaded lyrics" to delete only `is_online = 1` entries; added `.lrc` sidecar support and off-UI-isolate extraction so embedded/local lyrics survive without rescanning.
-- Set online lyrics (`lrclib.net`) to **off by default** and removed the first-launch prompt.
-- Restricted window drag and double-click maximize/restore strictly to empty title bar space; removed hover checkbox from Tracks covers.
-- Standardized sorting to `Year`, `A-Z`, and `Date Added` (Asc/Desc) for Tracks and Albums, and `A-Z` for Artists; mapped removed saved options to `Date Added`.
-- Renamed lyrics alignment options to `Left`, `Middle`, `Right` (keeping saved values working), made active lyric heavy (`w800`), and capped nearby blur distance (`<= 4` lines).
-- Safe copy-modify-swap tag writing now temporarily releases/reopens the player handle when editing the currently playing file.
-- Implemented the Liquid Glass miniplayer overlay (`shaders/liquid_glass.frag`) with logical-pixel shader coordinates (`uScale = 1.0`), snapshot backdrop, spring entrance, and automatic pause/cleanup.
-- Fixed borderless Win32 fullscreen (`setBorderlessFullscreen`) to restore prior floating bounds or maximized state, added `F11`/`F` shortcuts, `40 px` bottom margin, and lyrics scroll preservation on resize.
-- Prevented `PLAYLISTS` tab clipping by shrinking/collapsing the search bar first (`800×560` minimum window size).
-- Moved the Settings About `(i)` button inward (`44 px` from right edge) with a `44×44` raised physical style.
-- Matched `PKEY_AppUserModel_ID` on the Win32 `HWND` to the process/SMTC `AppUserModelID`.
-- Made Now Playing open/close transitions instant (`Duration.zero`, no `Hero`/slide/fade) with synchronous cached palette initialization.
-- Matched Harmonoid lyrics styling (pure white `~1.8×` active line, cached blur on inactive lines, shrinking intro dots, and seam-free Devanagari `Text.rich` shaping).
-- Moved all `Isolate.run` calls to top-level plain-data functions and targeted Flutter `3.47.8` (`Dart 3.13.0`) to avoid the Windows 3.50 D3D11/ANGLE race.
+### New
+- Search results grouped into albums, artists and tracks
+- Sorting by Date Added, Year or A-Z
+- Installed-font picker for lyrics and a refreshed lyric style
+- New fluid Now Playing background (`mesh_gradient`)
+- Tag editor button in the header
+- Miniplayer preview card (the miniplayer itself comes later)
+- Hover and press feedback across the app
+- Opens on the Tracks tab
+
+### Changed
+- Online lyrics (`lrclib.net`) are off by default
+- Now Playing opens and closes instantly
+
+### Fixed
+- Crashes while scrolling, sorting and skipping songs quickly
+- Pitch control (`PlayerConfiguration(pitch: true)`)
+- Embedded lyrics disappearing after clearing the online lyrics cache
+- Fullscreen and window layout problems
+
+If you use 0.1.0 or 0.2.0, please upgrade.
 
 ## [0.2.0] - 2026-12-01
 ### Added

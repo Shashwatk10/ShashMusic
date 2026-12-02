@@ -7,9 +7,11 @@ The following open-source libraries and components are used:
 1. Flutter & Dart SDK (BSD-3-Clause)
    Copyright (c) The Flutter Authors.
 
-2. media_kit (MIT) & libmpv (GPL-2.0-or-later / LGPL-2.1-or-later)
+2. media_kit (MIT) & libmpv / FFmpeg (GPL-2.0-or-later / LGPL-2.1-or-later)
    https://github.com/media-kit/media-kit
    https://mpv.io/
+   https://ffmpeg.org/
+   Windows prebuilt binaries source: https://github.com/media-kit/media-kit-desktop-deps
 
 3. flutter_taglib (MIT) & TagLib (LGPL-2.1 / MPL-1.1)
    https://taglib.org/
@@ -18,8 +20,7 @@ The following open-source libraries and components are used:
    https://www.sqlite.org/
 
 5. window_manager, screen_retriever (MIT)
-6. smtc_windows (MIT)
-7. provider (MIT)
+6. provider (MIT)
 8. shared_preferences, path_provider, url_launcher (BSD-3-Clause)
 9. win32, ffi (BSD-3-Clause)
 10. path, collection, equatable, uuid, watcher (BSD-3-Clause / MIT)
