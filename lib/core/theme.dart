@@ -37,6 +37,26 @@ class ShashMusicTheme {
       useMaterial3: true,
       colorScheme: effectiveColorScheme,
       splashFactory: InkSparkle.splashFactory,
+      hoverColor: effectiveColorScheme.onSurface.withValues(alpha: 0.06),
+      highlightColor: effectiveColorScheme.onSurface.withValues(alpha: 0.11),
+      splashColor: effectiveColorScheme.onSurface.withValues(alpha: 0.11),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return effectiveColorScheme.onSurface.withValues(alpha: 0.12);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return effectiveColorScheme.onSurface.withValues(alpha: 0.07);
+            }
+            return null;
+          }),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+      ),
       cardTheme: const CardThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(12)),

@@ -14,6 +14,10 @@ abstract class PlatformBridge {
   /// Returns the selected file path, or `null` if cancelled.
   Future<String?> pickAudioFile();
 
+  /// Opens a native file picker filtered to image files.
+  /// Returns the selected file path, or `null` if cancelled.
+  Future<String?> pickImageFile();
+
   /// Opens a native folder picker.
   /// Returns the selected directory path, or `null` if cancelled.
   Future<String?> pickFolder({String title = 'Select Music Folder'});
@@ -24,4 +28,7 @@ abstract class PlatformBridge {
 
   /// Reveals [filePath] in the OS file manager.
   Future<void> showInFileManager(String filePath);
+
+  /// Enters or exits borderless fullscreen, restoring prior floating/maximized bounds.
+  Future<void> setBorderlessFullscreen(bool enabled);
 }

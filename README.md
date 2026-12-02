@@ -1,72 +1,75 @@
-<p align="center">
-  <img src="assets/branding/logo.png" width="128" alt="Shash Music Logo" />
-</p>
+# Shash Music
 
-<h1 align="center">Shash Music (v0.2.0 Pre-release)</h1>
+A smooth, free and open source music player for Windows, built with Flutter. Your music stays on your PC.
 
-<p align="center">
-  A local-first, offline-capable Adaptive music player for Windows 10/11 x64.<br/>
-  Created by <a href="https://github.com/Shashwatk10">Shashwat Kushwaha</a> (<a href="https://www.linkedin.com/in/shashwat-kushwaha/">LinkedIn</a>) · Licensed under <a href="LICENSE">GPL-3.0-only</a>
-</p>
+![Albums](docs/screenshots/albums.png)
 
----
+## Download
 
-> **Pre-release & SmartScreen Notice:** Shash Music `v0.2.0` is an unsigned pre-release build. Windows may show a SmartScreen prompt (*"Windows protected your PC"*). To launch it, click **More info** → **Run anyway**, or build directly from source below.
+Get the latest version from the [Releases page](../../releases/latest).
+
+- **Installer:** run the setup file, if one is listed.
+- **Portable:** extract the whole zip, then run `shash_music.exe`.
+
+Requires 64-bit Windows. The app is not code-signed, so Windows SmartScreen may warn you: choose **More info**, then **Run anyway**, only if you downloaded it from this repository.
+
+## Screenshots
+
+| Now Playing | Album | Artist |
+| --- | --- | --- |
+| ![Now Playing](docs/screenshots/now-playing.png) | ![Album page](docs/screenshots/album-page.png) | ![Artist page](docs/screenshots/artist-page.png) |
 
 ## Features
 
-- **Local-First & Offline:** Plays local FLAC, MP3, M4A, AAC, OGG, Opus, WAV, WMA, AIFF, APE, and WV files via `media_kit` (`libmpv`) with SQLite library indexing (`library.db`). Upgrades from `v0.1.0` preserve your library, playlists, and settings.
-- **Library Views:** Albums grid, Tracks table (fixed header, borders, flush-left covers, hover checkboxes, horizontal scroll, clickable links) & Tracks grid view, Artists, Folders browser, Playlists (*Liked songs*, *History*, M3U/M3U8 import & export), Album/Artist/Genre detail pages with container-transform transitions, and live search.
-- **Now Playing:** Custom GLSL fluid shader background derived from album art colors, static solid color & custom image modes, shared animated `WaveSeekBar`, clickable artist links, and fullscreen mode.
-- **Lyrics & Customization:** Embedded ID3 `SYLT`/`USLT`, Vorbis/FLAC, MP4, and LRC timestamps (including enhanced word sync), plus customizable lyrics visibility, font size range (`12–128`), alignment, searchable system font picker, text color, and border color.
-- **Audio Controls:** Independent speed, pitch, volume boost, dual-player crossfade, ReplayGain, exclusive audio switch, 10-band equalizer, sleep timer, and safe copy-swap tag editor.
-- **Windows Integration:** Native C++/WinRT System Media Transport Controls (SMTC), taskbar playback progress, Win32 file/folder picker, Recycle Bin delete, Explorer reveal, and window size/position restore.
+**Library**
+- Scan your music folders (FLAC and other common formats)
+- Albums, Tracks, Artists, Folders and Playlists views
+- Search grouped into albums, artists and tracks
+- Sort by Date Added, Year or A-Z, ascending or descending
+- Playlists, Liked songs and listening history
+- Built-in tag editor
 
-## Download & Install (Windows 10/11 x64)
+**Now Playing**
+- Moving fluid background coloured from the album art, plus solid colour and custom image backgrounds
+- Synced lyrics read from your songs, with font, size, colour and alignment settings
+- Optional online lyrics from [LRCLIB](https://lrclib.net), off by default
+- Wave seek bar, queue, shuffle, repeat and fullscreen
 
-1. Download `ShashMusic-0.2.0-windows-x64-portable.zip` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/Shashwatk10/ShashMusic/releases) page.
-2. *(Optional)* Verify the checksum in PowerShell:
-   ```powershell
-   Get-FileHash .\ShashMusic-0.2.0-windows-x64-portable.zip -Algorithm SHA256
-   ```
-3. Extract the zip archive to any folder (e.g. `C:\Apps\ShashMusic\`).
-4. Run `shash_music.exe`.
+**Audio**
+- Playback powered by libmpv
+- Equalizer, pitch, crossfade, ReplayGain and sleep timer
 
-## Build from Source (Windows 10/11 x64)
+**Windows**
+- Media keys and Windows media controls
+- Remembers your settings, last song, queue and window
+- Accent colours and dark themes
 
-### Prerequisites
-- [Flutter SDK](https://docs.flutter.dev/get-started/install/windows) (3.x+)
-- Visual Studio 2022 (or Build Tools) with **Desktop development with C++**
-- Windows **Developer Mode** enabled (`start ms-settings:developers`) for plugin symlink support
+**Coming later:** miniplayer.
 
-### Commands
-```powershell
-git clone https://github.com/Shashwatk10/ShashMusic.git
-cd ShashMusic
+## Privacy
+
+No account, no ads, no payments. The only optional network use is online lyrics, which stays off until you turn it on. See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
+
+## Build from source
+
+You need Windows, the Flutter version pinned in `.github/workflows`, and Visual Studio with "Desktop development with C++".
+
+```bash
 flutter pub get
-flutter run -d windows
-```
-
-To build a standalone release folder:
-```powershell
+flutter test
 flutter build windows --release
 ```
-The compiled executable and required DLLs will be in `build\windows\x64\runner\Release\`.
 
-To run static analysis and tests:
-```powershell
-flutter analyze --no-fatal-infos
-flutter test
-```
+The app is created in `build\windows\x64\runner\Release\`.
 
-## Online Lyrics Privacy Note
+## Inspiration
 
-Shash Music collects **no telemetry, analytics, or personal data**. If you opt in to **Find missing lyrics online** (off by default), the app queries [LRCLIB](https://lrclib.net) using only the track title, artist, album, and duration, and caches results locally in `lyrics.db`. Disabling this option disables all network requests.
+Inspired by [Harmonoid](https://github.com/harmonoid/harmonoid), one of the best music players. Shash Music is an independent project with its own code and assets. It is not affiliated with or endorsed by Harmonoid.
 
-## Credits & Legal
+## Author
 
-- **Author:** Shashwat Kushwaha — [GitHub](https://github.com/Shashwatk10) · [LinkedIn](https://www.linkedin.com/in/shashwat-kushwaha/)
-- **License:** [GPL-3.0-only](LICENSE)
-- **Privacy Policy:** [PRIVACY.md](PRIVACY.md)
-- **Terms of Use:** [TERMS.md](TERMS.md)
-- **Third-Party Licenses:** [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)
+Made by **Shashwat Kushwaha**: [GitHub](https://github.com/Shashwatk10) · [LinkedIn](https://www.linkedin.com/in/shashwat-kushwaha/)
+
+## License
+
+[GPL-3.0-only](LICENSE). Third-party components are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES). Album artwork and lyrics visible in screenshots belong to their respective owners and are not covered by this license.

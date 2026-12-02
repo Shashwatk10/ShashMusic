@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
+#include <cstdio>
 #include <optional>
+#include <propkey.h>
 #include <shobjidl.h>
 #include <string>
 
@@ -10,6 +12,92 @@
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+
+struct FullscreenRestoreState {
+  bool is_fullscreen = false;
+  bool was_maximized = false;
+  LONG style = 0;
+  WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
+};
+
+FullscreenRestoreState g_fullscreen_state;
+
+std::string FormatWindowGeom(HWND hwnd, HWND child, const char* tag) {
+  RECT wr{}, cr{}, chr{};
+  GetWindowRect(hwnd, &wr);
+  GetClientRect(hwnd, &cr);
+  POINT pt{0, 0};
+  ClientToScreen(hwnd, &pt);
+  if (child) {
+    GetWindowRect(child, &chr);
+  }
+  MONITORINFO mi{sizeof(MONITORINFO)};
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+  LONG style = GetWindowLong(hwnd, GWL_STYLE);
+  BOOL zoomed = IsZoomed(hwnd);
+  char buf[512];
+  std::snprintf(
+      buf, sizeof(buf),
+      "%s mon=(%ld,%ld,%ld,%ld) win=(%ld,%ld,%ld,%ld) "
+      "client=(%ldx%ld @ %ld,%ld) child=(%ld,%ld,%ld,%ld) "
+      "style=0x%lx zoomed=%d topInset=%ld",
+      tag, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right,
+      mi.rcMonitor.bottom, wr.left, wr.top, wr.right, wr.bottom,
+      cr.right - cr.left, cr.bottom - cr.top, pt.x, pt.y, chr.left, chr.top,
+      chr.right, chr.bottom, static_cast<unsigned long>(style), zoomed ? 1 : 0,
+      pt.y - wr.top);
+  return std::string(buf);
+}
+
+std::string SetBorderlessFullscreen(HWND hwnd, HWND child, bool enable) {
+  if (enable == g_fullscreen_state.is_fullscreen) {
+    return FormatWindowGeom(hwnd, child, enable ? "noop_enter" : "noop_exit");
+  }
+  std::string before =
+      FormatWindowGeom(hwnd, child, enable ? "enter_before" : "exit_before");
+  if (enable) {
+    g_fullscreen_state.placement.length = sizeof(WINDOWPLACEMENT);
+    GetWindowPlacement(hwnd, &g_fullscreen_state.placement);
+    g_fullscreen_state.style = GetWindowLong(hwnd, GWL_STYLE);
+    g_fullscreen_state.was_maximized = IsZoomed(hwnd) != FALSE;
+
+    MONITORINFO mi{sizeof(MONITORINFO)};
+    if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
+      const LONG monW = mi.rcMonitor.right - mi.rcMonitor.left;
+      const LONG monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
+      // Set flag before SetWindowLong/SetWindowPos so WM_NCCALCSIZE removes all
+      // maximized/titlebar insets on the very first frame.
+      g_fullscreen_state.is_fullscreen = true;
+      SetWindowLong(
+          hwnd, GWL_STYLE,
+          (g_fullscreen_state.style & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE)) |
+              WS_POPUP);
+      SetWindowPos(hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, monW,
+                   monH, SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+      if (child) {
+        MoveWindow(child, 0, 0, monW, monH, TRUE);
+      }
+    }
+  } else {
+    g_fullscreen_state.is_fullscreen = false;
+    SetWindowLong(hwnd, GWL_STYLE, g_fullscreen_state.style & ~WS_MAXIMIZE);
+    SetWindowPlacement(hwnd, &g_fullscreen_state.placement);
+    if (g_fullscreen_state.was_maximized) {
+      ShowWindow(hwnd, SW_MAXIMIZE);
+    }
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+    RECT cr{};
+    GetClientRect(hwnd, &cr);
+    if (child) {
+      MoveWindow(child, 0, 0, cr.right - cr.left, cr.bottom - cr.top, TRUE);
+    }
+  }
+  std::string after =
+      FormatWindowGeom(hwnd, child, enable ? "enter_after" : "exit_after");
+  return before + " | " + after;
+}
 
 std::string WideToUtf8(const wchar_t* wide) {
   if (!wide) return "";
@@ -30,7 +118,8 @@ std::wstring Utf8ToWide(const std::string& utf8) {
 }
 
 std::optional<std::string> ShowNativeDialog(HWND owner, bool pick_folder,
-                                            const std::wstring& title) {
+                                            const std::wstring& title,
+                                            bool pick_image = false) {
   IFileOpenDialog* dialog = nullptr;
   HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr,
                                 CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
@@ -50,12 +139,20 @@ std::optional<std::string> ShowNativeDialog(HWND owner, bool pick_folder,
   }
 
   if (!pick_folder) {
-    COMDLG_FILTERSPEC filters[] = {
-        {L"Audio & Playlist Files",
-         L"*.mp3;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.wma;*.aiff;*.ape;*.wv;*.m3u;*.m3u8"},
-        {L"All Files", L"*.*"},
-    };
-    dialog->SetFileTypes(2, filters);
+    if (pick_image) {
+      COMDLG_FILTERSPEC filters[] = {
+          {L"Image Files", L"*.png;*.jpg;*.jpeg;*.webp;*.bmp"},
+          {L"All Files", L"*.*"},
+      };
+      dialog->SetFileTypes(2, filters);
+    } else {
+      COMDLG_FILTERSPEC filters[] = {
+          {L"Audio & Playlist Files",
+           L"*.mp3;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wav;*.wma;*.aiff;*.ape;*.wv;*.m3u;*.m3u8"},
+          {L"All Files", L"*.*"},
+      };
+      dialog->SetFileTypes(2, filters);
+    }
   }
 
   hr = dialog->Show(owner);
@@ -105,10 +202,26 @@ bool FlutterWindow::OnCreate() {
           &flutter::StandardMethodCodec::GetInstance());
 
   HWND hwnd = GetHandle();
+  // Match the process AppUserModelID on the window so Windows SMTC and docks
+  // group the window and media session together.
+  {
+    IPropertyStore* pps = nullptr;
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(hwnd, IID_PPV_ARGS(&pps))) &&
+        pps) {
+      PROPVARIANT pv;
+      PropVariantInit(&pv);
+      pv.vt = VT_LPWSTR;
+      pv.pwszVal = const_cast<LPWSTR>(L"ShashwatKushwaha.ShashMusic");
+      pps->SetValue(PKEY_AppUserModel_ID, pv);
+      pps->Release();
+    }
+  }
+  HWND child_hwnd = flutter_controller_->view()->GetNativeWindow();
   channel->SetMethodCallHandler(
-      [hwnd](const flutter::MethodCall<flutter::EncodableValue>& call,
-             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-                 result) {
+      [hwnd, child_hwnd](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
         std::wstring title = L"Select";
         if (const auto* args =
                 std::get_if<flutter::EncodableMap>(call.arguments())) {
@@ -128,12 +241,32 @@ bool FlutterWindow::OnCreate() {
             result->Success();
           }
         } else if (call.method_name() == "pickAudioFile") {
-          auto picked = ShowNativeDialog(hwnd, false, title);
+          auto picked = ShowNativeDialog(hwnd, false, title, false);
           if (picked.has_value()) {
             result->Success(flutter::EncodableValue(*picked));
           } else {
             result->Success();
           }
+        } else if (call.method_name() == "pickImageFile") {
+          auto picked = ShowNativeDialog(hwnd, false, title, true);
+          if (picked.has_value()) {
+            result->Success(flutter::EncodableValue(*picked));
+          } else {
+            result->Success();
+          }
+        } else if (call.method_name() == "setBorderlessFullscreen") {
+          bool enabled = false;
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            auto it = args->find(flutter::EncodableValue("enabled"));
+            if (it != args->end()) {
+              if (const auto* b = std::get_if<bool>(&it->second)) {
+                enabled = *b;
+              }
+            }
+          }
+          auto diag = SetBorderlessFullscreen(hwnd, child_hwnd, enabled);
+          result->Success(flutter::EncodableValue(diag));
         } else {
           result->NotImplemented();
         }
@@ -169,6 +302,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_NCCALCSIZE && wparam == TRUE &&
+      g_fullscreen_state.is_fullscreen) {
+    return 0;
+  }
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,

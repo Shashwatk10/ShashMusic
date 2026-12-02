@@ -11,6 +11,7 @@ class Album extends Equatable {
   final int? year;
   final String? coverPath;
   final int trackCount;
+  final DateTime? dateAdded;
 
   const Album({
     required this.id,
@@ -19,6 +20,7 @@ class Album extends Equatable {
     this.year,
     this.coverPath,
     this.trackCount = 0,
+    this.dateAdded,
   });
 
   Album copyWith({
@@ -28,6 +30,7 @@ class Album extends Equatable {
     int? year,
     String? coverPath,
     int? trackCount,
+    DateTime? dateAdded,
   }) {
     return Album(
       id: id ?? this.id,
@@ -36,6 +39,7 @@ class Album extends Equatable {
       year: year ?? this.year,
       coverPath: coverPath ?? this.coverPath,
       trackCount: trackCount ?? this.trackCount,
+      dateAdded: dateAdded ?? this.dateAdded,
     );
   }
 

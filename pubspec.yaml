@@ -3,10 +3,10 @@
 name: shash_music
 description: "Shash Music – A local-first, offline-capable music player for Windows."
 publish_to: 'none'
-version: 0.2.0+2
+version: 1.0.0+3
 
 environment:
-  sdk: ^3.14.0
+  sdk: ^3.13.0
 
 dependencies:
   flutter:
@@ -55,6 +55,9 @@ dependencies:
   win32: ^5.12.0
   ffi: ^2.1.3
 
+  # Fluid mesh gradient background
+  mesh_gradient: ^1.3.8
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -62,11 +65,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/liquid_glass.frag
   assets:
     - assets/branding/
+    - assets/icons/
     - LICENSE
     - TERMS.md
     - PRIVACY.md
     - THIRD_PARTY_LICENSES
-  shaders:
-    - shaders/fluid_bg.frag

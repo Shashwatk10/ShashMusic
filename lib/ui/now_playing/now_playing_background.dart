@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:mesh_gradient/mesh_gradient.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/services/palette_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/widgets/miniplayer_dialog.dart';
 
 enum NowPlayingBgMode { fluid, gradient, image }
 
-/// Renders the Now Playing background (Fluid shader, Calm gradient, or User
-/// image) with smooth ~800 ms cross-fades on track change.
+/// Renders the Now Playing background (AnimatedMeshGradient fluid mode,
+/// static solid color mode, or user image) with smooth cross-fades on track
+/// change and automatic pause when hidden or minimized.
 class NowPlayingBackground extends StatefulWidget {
   const NowPlayingBackground({
     super.key,
@@ -33,199 +35,185 @@ class NowPlayingBackground extends StatefulWidget {
 }
 
 class _NowPlayingBackgroundState extends State<NowPlayingBackground>
-    with TickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
-  ui.FragmentShader? _shader;
-  late final Ticker _ticker;
-  late final AnimationController _mixController;
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver, WindowListener {
+  late final AnimatedMeshGradientController _meshController;
+  late final AnimationController _fadeController;
 
-  double _timeSeconds = 0;
-  Duration _lastElapsed = Duration.zero;
   bool _appActive = true;
   bool _minimized = false;
+  bool _tickerEnabled = true;
 
-  List<Color> _prevPalette = PaletteService.defaultPalette;
+  Timer? _paletteDebounce;
+  int _paletteGen = 0;
   List<Color> _currPalette = PaletteService.defaultPalette;
+  List<Color> _fromMesh =
+      PaletteService.meshColorsFrom(PaletteService.defaultPalette);
+  List<Color> _currMesh =
+      PaletteService.meshColorsFrom(PaletteService.defaultPalette);
+
+  List<Color> _displayedMeshColors() {
+    final t = Curves.easeInOut.transform(_fadeController.value);
+    return List<Color>.generate(
+      4,
+      (i) => Color.lerp(_fromMesh[i], _currMesh[i], t) ?? _currMesh[i],
+      growable: false,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     windowManager.addListener(this);
-    _mixController = AnimationController(
+    MiniplayerDialog.isOpen.addListener(_syncController);
+    _meshController = AnimatedMeshGradientController();
+    _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 750),
       value: 1.0,
     );
-    _ticker = createTicker(_onTick)..start();
-    _loadShader();
-    _updatePalette(widget.coverPath);
+    final cached = PaletteService.getCachedPalette(widget.coverPath);
+    if (cached != null) {
+      _currPalette = cached;
+      final mesh = PaletteService.meshColorsFrom(cached);
+      _fromMesh = mesh;
+      _currMesh = mesh;
+    } else {
+      _updatePalette(widget.coverPath);
+    }
   }
 
-  Future<void> _loadShader() async {
-    try {
-      final program =
-          await ui.FragmentProgram.fromAsset('shaders/fluid_bg.frag');
-      if (mounted) {
-        setState(() {
-          _shader = program.fragmentShader();
-        });
-      }
-    } catch (_) {
-      // Fallback to gradient if shader fails to load in tests/software renderer.
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _syncController();
   }
 
   Future<void> _updatePalette(String? coverPath) async {
+    final gen = ++_paletteGen;
     final next = await PaletteService.extractPalette(coverPath);
-    if (!mounted) return;
+    if (!mounted || gen != _paletteGen) return;
+    final nextMesh = PaletteService.meshColorsFrom(next);
+    final current = _displayedMeshColors();
     setState(() {
-      _prevPalette = _currPalette;
+      _fromMesh = current;
       _currPalette = next;
+      _currMesh = nextMesh;
     });
-    _mixController.forward(from: 0.0);
+    _fadeController.forward(from: 0.0);
   }
 
-  void _onTick(Duration elapsed) {
-    if (!_appActive ||
-        _minimized ||
-        widget.mode != NowPlayingBgMode.fluid ||
-        !TickerMode.valuesOf(context).enabled) {
-      _lastElapsed = elapsed;
-      return;
-    }
-    final animationsEnabled = context.read<SettingsService>().enableAnimations &&
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    if (!animationsEnabled) {
-      _lastElapsed = elapsed;
-      return;
-    }
-
-    final dt = (elapsed - _lastElapsed).inMicroseconds / 1e6;
-    _lastElapsed = elapsed;
-    if (dt > 0 && dt < 0.25) {
-      setState(() => _timeSeconds += dt);
+  void _syncController() {
+    final animationsEnabled =
+        context.read<SettingsService>().enableAnimations &&
+            !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final shouldRun = widget.mode == NowPlayingBgMode.fluid &&
+        _appActive &&
+        !_minimized &&
+        !MiniplayerDialog.isOpen.value &&
+        _tickerEnabled &&
+        animationsEnabled;
+    if (shouldRun) {
+      if (!_meshController.isAnimating.value) {
+        _meshController.start();
+      }
+    } else {
+      if (_meshController.isAnimating.value) {
+        _meshController.stop();
+      }
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appActive = state == AppLifecycleState.resumed;
+    _syncController();
   }
 
   @override
   void didUpdateWidget(covariant NowPlayingBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.coverPath != oldWidget.coverPath) {
-      _updatePalette(widget.coverPath);
+      _paletteDebounce?.cancel();
+      final nextCover = widget.coverPath;
+      _paletteDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) _updatePalette(nextCover);
+      });
+    }
+    if (widget.mode != oldWidget.mode) {
+      _syncController();
     }
   }
 
   @override
   void onWindowMinimize() {
     _minimized = true;
+    _syncController();
   }
 
   @override
   void onWindowRestore() {
     _minimized = false;
+    _syncController();
   }
 
   @override
   void dispose() {
+    _paletteDebounce?.cancel();
+    MiniplayerDialog.isOpen.removeListener(_syncController);
     windowManager.removeListener(this);
     WidgetsBinding.instance.removeObserver(this);
-    _ticker.dispose();
-    _mixController.dispose();
-    _shader?.dispose();
+    _fadeController.dispose();
+    _meshController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.mode == NowPlayingBgMode.image &&
+    context.watch<SettingsService>().enableAnimations;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncController();
+    });
+
+    final showImage = widget.mode == NowPlayingBgMode.image &&
         widget.userImagePath != null &&
-        File(widget.userImagePath!).existsSync()) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
+        File(widget.userImagePath!).existsSync();
+    final showGradient = widget.mode == NowPlayingBgMode.gradient ||
+        (widget.mode == NowPlayingBgMode.image && !showImage);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: widget.mode != NowPlayingBgMode.fluid,
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _fadeController,
+              builder: (context, _) {
+                return AnimatedMeshGradient(
+                  key: const ValueKey('fluid_mesh'),
+                  colors: _displayedMeshColors(),
+                  options: AnimatedMeshGradientOptions(),
+                  controller: _meshController,
+                );
+              },
+            ),
+          ),
+        ),
+        if (showGradient)
+          ColoredBox(
+            color: Color.lerp(_currPalette[0], Colors.black, 0.42)!,
+          ),
+        if (showImage) ...[
           Image.file(
             File(widget.userImagePath!),
             fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
           Container(color: Colors.black.withValues(alpha: 0.45)),
         ],
-      );
-    }
-
-    if (widget.mode == NowPlayingBgMode.gradient || _shader == null) {
-      final solid = Color.lerp(_currPalette[0], Colors.black, 0.42)!;
-      return ColoredBox(color: solid);
-    }
-
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _mixController,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _FluidShaderPainter(
-              shader: _shader!,
-              time: _timeSeconds,
-              mix: Curves.easeInOut.transform(_mixController.value),
-              curr: _currPalette,
-              prev: _prevPalette,
-            ),
-            size: Size.infinite,
-          );
-        },
-      ),
+      ],
     );
   }
-}
-
-class _FluidShaderPainter extends CustomPainter {
-  _FluidShaderPainter({
-    required this.shader,
-    required this.time,
-    required this.mix,
-    required this.curr,
-    required this.prev,
-  });
-
-  final ui.FragmentShader shader;
-  final double time;
-  final double mix;
-  final List<Color> curr;
-  final List<Color> prev;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var idx = 0;
-    shader.setFloat(idx++, size.width);
-    shader.setFloat(idx++, size.height);
-    shader.setFloat(idx++, time);
-    shader.setFloat(idx++, mix);
-
-    for (final c in curr) {
-      shader.setFloat(idx++, c.r);
-      shader.setFloat(idx++, c.g);
-      shader.setFloat(idx++, c.b);
-    }
-    for (final p in prev) {
-      shader.setFloat(idx++, p.r);
-      shader.setFloat(idx++, p.g);
-      shader.setFloat(idx++, p.b);
-    }
-
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..shader = shader,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _FluidShaderPainter old) =>
-      old.time != time ||
-      old.mix != mix ||
-      old.curr != curr ||
-      old.prev != prev;
 }

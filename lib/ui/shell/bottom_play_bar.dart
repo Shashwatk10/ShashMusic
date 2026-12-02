@@ -123,10 +123,7 @@ class _ActiveBar extends StatelessWidget {
                   if (showCover) ...[
                     GestureDetector(
                       onTap: openNowPlaying,
-                      child: Hero(
-                        tag: 'now_playing_cover',
-                        child: _CoverImage(coverPath: track.coverPath),
-                      ),
+                      child: _CoverImage(coverPath: track.coverPath),
                     ),
                     const SizedBox(width: 12),
                   ] else

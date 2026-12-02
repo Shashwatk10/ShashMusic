@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:shash_music/platform/platform_bridge.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/settings_service.dart';
+import 'package:shash_music/ui/now_playing/now_playing_screen.dart';
 import 'package:shash_music/ui/shell/title_bar.dart';
 import 'package:shash_music/ui/shell/bottom_play_bar.dart';
 import 'package:shash_music/ui/library/albums_view.dart';
@@ -14,6 +18,7 @@ import 'package:shash_music/ui/library/tracks_view.dart';
 import 'package:shash_music/ui/library/artists_view.dart';
 import 'package:shash_music/ui/library/folders_view.dart';
 import 'package:shash_music/ui/library/playlists_view.dart';
+import 'package:shash_music/ui/library/search_results_view.dart';
 
 /// The tabs shown in the title bar.
 const List<String> kLibraryTabs = [
@@ -36,8 +41,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WindowListener {
-  int _currentTabIndex = 0;
-  String _searchQuery = '';
+  int _currentTabIndex = 1; // Open on TRACKS tab by default.
+  String _debouncedSearch = '';
+  Timer? _searchDebounce;
   final List<bool> _tabScrolled = List<bool>.filled(5, false);
 
   @override
@@ -67,35 +73,11 @@ class _AppShellState extends State<AppShell> with WindowListener {
     final settings = context.read<SettingsService>();
     if (!settings.isFirstLaunch || !mounted) return;
     await settings.markFirstLaunchDone();
-    if (!mounted) return;
-    final enable = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Find missing lyrics online?'),
-        content: const Text(
-          'When a song has no embedded lyrics, Shash Music can look them up on lrclib.net.\n\n'
-          'To do this, only the track title, artist, album and duration are sent to lrclib.net. '
-          'No personal data is collected, and turning this off disables all network requests.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep offline'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Enable online lyrics'),
-          ),
-        ],
-      ),
-    );
-    if (enable != null && mounted) {
-      settings.onlineLyricsEnabled = enable;
-    }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     windowManager.removeListener(this);
     super.dispose();
@@ -103,6 +85,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowMaximize() {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     final s = context.read<SettingsService>();
     s.hasWindowState = true;
     s.windowMaximized = true;
@@ -110,6 +93,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowUnmaximize() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     final s = context.read<SettingsService>();
     s.hasWindowState = true;
     s.windowMaximized = false;
@@ -122,6 +106,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowMoved() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     if (await windowManager.isMaximized()) return;
     if (!mounted) return;
     final s = context.read<SettingsService>();
@@ -134,6 +119,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowResized() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) return;
     if (await windowManager.isMaximized()) return;
     if (!mounted) return;
     final s = context.read<SettingsService>();
@@ -146,6 +132,10 @@ class _AppShellState extends State<AppShell> with WindowListener {
 
   @override
   void onWindowClose() async {
+    if (NowPlayingScreen.isFullscreenNotifier.value) {
+      NowPlayingScreen.isFullscreenNotifier.value = false;
+      await PlatformBridge.instance.setBorderlessFullscreen(false);
+    }
     final playback = context.read<PlaybackService>();
     playback.saveState();
     await playback.pause();
@@ -181,21 +171,44 @@ class _AppShellState extends State<AppShell> with WindowListener {
             tabs: kLibraryTabs,
             isScrolled: _tabScrolled[_currentTabIndex],
             onTabChanged: (index) {
-              setState(() => _currentTabIndex = index);
+              setState(() {
+                _currentTabIndex = index;
+                _debouncedSearch = '';
+              });
             },
             onSearchChanged: (q) {
-              setState(() => _searchQuery = q);
+              _searchDebounce?.cancel();
+              if (q.trim().isEmpty) {
+                if (_debouncedSearch.isNotEmpty) {
+                  setState(() => _debouncedSearch = '');
+                }
+                return;
+              }
+              _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+                if (mounted) setState(() => _debouncedSearch = q);
+              });
             },
           ),
           Expanded(
-            child: IndexedStack(
-              index: _currentTabIndex,
+            child: Stack(
               children: [
-                _wrapScrollTab(0, AlbumsView(searchQuery: _searchQuery)),
-                _wrapScrollTab(1, TracksView(searchQuery: _searchQuery)),
-                _wrapScrollTab(2, ArtistsView(searchQuery: _searchQuery)),
-                _wrapScrollTab(3, const FoldersView()),
-                _wrapScrollTab(4, const PlaylistsView()),
+                IndexedStack(
+                  index: _currentTabIndex,
+                  children: [
+                    _wrapScrollTab(0, const AlbumsView()),
+                    _wrapScrollTab(1, const TracksView()),
+                    _wrapScrollTab(2, const ArtistsView()),
+                    _wrapScrollTab(3, const FoldersView()),
+                    _wrapScrollTab(4, const PlaylistsView()),
+                  ],
+                ),
+                if (_debouncedSearch.trim().isNotEmpty)
+                  Positioned.fill(
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: SearchResultsView(query: _debouncedSearch),
+                    ),
+                  ),
               ],
             ),
           ),

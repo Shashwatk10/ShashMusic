@@ -22,6 +22,12 @@ class PaletteService {
 
   static final Map<String, List<Color>> _cache = {};
 
+  /// Returns the cached palette synchronously if already extracted, or `null`.
+  static List<Color>? getCachedPalette(String? coverPath) {
+    if (coverPath == null || coverPath.isEmpty) return defaultPalette;
+    return _cache[coverPath];
+  }
+
   static Future<List<Color>> extractPalette(String? coverPath) async {
     if (coverPath == null || coverPath.isEmpty) return defaultPalette;
     final cached = _cache[coverPath];
@@ -115,6 +121,67 @@ class PaletteService {
     result.remove(darkest);
     result.insert(0, Color.lerp(darkest, const Color(0xFF0E0D12), 0.45)!);
     return result;
+  }
+
+  /// Maps an extracted [palette] into **exactly four** colours dark enough
+  /// for crisp white text (all with relative luminance < 0.5). Monochrome /
+  /// B&W covers produce four smooth greys rather than plain black.
+  static List<Color> meshColorsFrom(List<Color> palette) {
+    final source = palette.isEmpty ? defaultPalette : palette;
+    final isMonochrome =
+        source.every((c) => HSLColor.fromColor(c).saturation < 0.08);
+    if (isMonochrome) {
+      // Four smooth neutral greys with luminance < 0.5 (never plain black).
+      return const [
+        Color(0xFF17171B),
+        Color(0xFF26262C),
+        Color(0xFF383840),
+        Color(0xFF4B4B55),
+      ];
+    }
+
+    final mapped = <Color>[];
+    for (final raw in source) {
+      final darkened = _ensureDarkForWhiteText(raw);
+      final tooClose = mapped.any((e) =>
+          (e.r - darkened.r).abs() +
+              (e.g - darkened.g).abs() +
+              (e.b - darkened.b).abs() <
+          0.12);
+      if (!tooClose || mapped.isEmpty) {
+        mapped.add(darkened);
+      }
+      if (mapped.length == 4) break;
+    }
+
+    // Derive darker or lighter shades (still luminance < 0.5) if < 4 colours.
+    final baseHsl = HSLColor.fromColor(mapped.first);
+    var step = 1;
+    while (mapped.length < 4) {
+      final l = (baseHsl.lightness + (step.isOdd ? 0.08 * step : -0.05 * step))
+          .clamp(0.06, 0.38);
+      final candidate = _ensureDarkForWhiteText(
+        baseHsl
+            .withLightness(l)
+            .withHue((baseHsl.hue + step * 18) % 360)
+            .toColor(),
+      );
+      mapped.add(candidate);
+      step++;
+    }
+    return mapped.take(4).toList();
+  }
+
+  static Color _ensureDarkForWhiteText(Color c) {
+    final hsl = HSLColor.fromColor(c);
+    var adjusted = hsl.withLightness(hsl.lightness.clamp(0.06, 0.40)).toColor();
+    // Double-check relative luminance < 0.45 (well under 0.5).
+    var l = hsl.lightness.clamp(0.06, 0.40);
+    while (adjusted.computeLuminance() >= 0.45 && l > 0.05) {
+      l = (l - 0.05).clamp(0.05, 0.40);
+      adjusted = hsl.withLightness(l).toColor();
+    }
+    return adjusted;
   }
 }
 

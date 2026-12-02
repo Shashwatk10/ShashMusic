@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -9,7 +10,6 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:shash_music/core/constants.dart';
-import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
@@ -30,30 +30,18 @@ import 'package:shash_music/ui/widgets/wave_seek_bar.dart';
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
 
-  /// Pushes [NowPlayingScreen] with a rising slide-up + Hero cover transition.
+  /// True while Now Playing is in borderless fullscreen so [AppShell] does
+  /// not overwrite saved floating/maximized window bounds.
+  static final ValueNotifier<bool> isFullscreenNotifier =
+      ValueNotifier<bool>(false);
+
+  /// Pushes [NowPlayingScreen] with an instant switch in both directions.
   static Route<void> route(BuildContext context) {
-    final duration = AppMotion.duration(context, baseMs: 360);
     return PageRouteBuilder<void>(
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
+      opaque: true,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
       pageBuilder: (_, _, _) => const NowPlayingScreen(),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: AppMotion.decelerate,
-          reverseCurve: AppMotion.accelerate,
-        );
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.14),
-            end: Offset.zero,
-          ).animate(curved),
-          child: FadeTransition(
-            opacity: curved,
-            child: child,
-          ),
-        );
-      },
     );
   }
 
@@ -67,6 +55,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   bool _isFullscreen = false;
 
   String? _loadedLyricsPath;
+  int _loadedCacheVersion = -1;
   TrackLyrics? _lyrics;
   final Map<String, TrackLyricsMode> _perTrackMode = {};
   final Map<String, double> _perTrackOffset = {};
@@ -74,63 +63,84 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   @override
   void initState() {
     super.initState();
-    final savedMode = context.read<SettingsService>().nowPlayingBgMode;
-    _bgMode = NowPlayingBgMode.values.firstWhere(
+    final settings = context.read<SettingsService>();
+    _userBgImage = settings.nowPlayingBgImagePath;
+    final modes = _availableBgModes(_userBgImage);
+    final savedMode = settings.nowPlayingBgMode;
+    final parsed = NowPlayingBgMode.values.firstWhere(
       (m) => m.name == savedMode,
       orElse: () => NowPlayingBgMode.fluid,
     );
+    _bgMode = modes.contains(parsed) ? parsed : NowPlayingBgMode.fluid;
   }
+
+  Timer? _lyricsDebounce;
 
   @override
   void dispose() {
+    _lyricsDebounce?.cancel();
     if (_isFullscreen) {
-      windowManager.setFullScreen(false);
+      NowPlayingScreen.isFullscreenNotifier.value = false;
+      PlatformBridge.instance.setBorderlessFullscreen(false);
     }
     super.dispose();
   }
 
   Future<void> _ensureLyricsLoaded(Track? track) async {
     if (track == null) return;
-    if (_loadedLyricsPath == track.filePath) return;
+    final lrclib = context.read<LrclibService>();
+    if (_loadedLyricsPath == track.filePath &&
+        _loadedCacheVersion == lrclib.cacheVersion) {
+      return;
+    }
     _loadedLyricsPath = track.filePath;
+    _loadedCacheVersion = lrclib.cacheVersion;
     _lyrics = null;
 
+    _lyricsDebounce?.cancel();
     final path = track.filePath;
     final onlineEnabled = context.read<SettingsService>().onlineLyricsEnabled;
-    final lrclib = context.read<LrclibService>();
-    final parsed = await lrclib.resolveLyrics(
-      track,
-      onlineEnabled: onlineEnabled,
-    );
-    if (!mounted || _loadedLyricsPath != path) return;
-    setState(() => _lyrics = parsed);
+    _lyricsDebounce = Timer(const Duration(milliseconds: 150), () async {
+      if (!mounted || _loadedLyricsPath != path) return;
+      final parsed = await lrclib.resolveLyrics(
+        track,
+        onlineEnabled: onlineEnabled,
+      );
+      if (!mounted || _loadedLyricsPath != path) return;
+      setState(() => _lyrics = parsed);
+    });
   }
 
   Future<void> _toggleFullscreen() async {
     final next = !_isFullscreen;
-    await windowManager.setFullScreen(next);
-    if (mounted) setState(() => _isFullscreen = next);
+    NowPlayingScreen.isFullscreenNotifier.value = next;
+    setState(() => _isFullscreen = next);
+    await PlatformBridge.instance.setBorderlessFullscreen(next);
   }
 
-  void _cycleBg(int delta) async {
-    final values = NowPlayingBgMode.values;
-    final nextIndex = (_bgMode.index + delta + values.length) % values.length;
-    final nextMode = values[nextIndex];
-    if (nextMode == NowPlayingBgMode.image && _userBgImage == null) {
-      final picked = await PlatformBridge.instance.pickAudioFile();
-      if (!mounted) return;
-      if (picked != null) {
-        context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
-        setState(() {
-          _userBgImage = picked;
-          _bgMode = nextMode;
-        });
-        return;
-      }
-    }
-    if (!mounted) return;
-    context.read<SettingsService>().nowPlayingBgMode = nextMode.name;
-    setState(() => _bgMode = nextMode);
+  List<NowPlayingBgMode> _availableBgModes(String? imagePath) {
+    final hasValidImage = imagePath != null &&
+        imagePath.isNotEmpty &&
+        File(imagePath).existsSync();
+    return [
+      NowPlayingBgMode.fluid,
+      NowPlayingBgMode.gradient,
+      if (hasValidImage) NowPlayingBgMode.image,
+    ];
+  }
+
+  void _cycleBg(int delta) {
+    final settings = context.read<SettingsService>();
+    final modes = _availableBgModes(settings.nowPlayingBgImagePath);
+    final curIdx = modes.indexOf(_bgMode);
+    final nextIdx =
+        curIdx < 0 ? 0 : (curIdx + delta + modes.length) % modes.length;
+    final nextMode = modes[nextIdx];
+    settings.nowPlayingBgMode = nextMode.name;
+    setState(() {
+      _userBgImage = settings.nowPlayingBgImagePath;
+      _bgMode = nextMode;
+    });
   }
 
   Future<void> _handleBack() async {
@@ -146,6 +156,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final playback = context.watch<PlaybackService>();
     final settings = context.watch<SettingsService>();
     final track = playback.currentTrack;
+    _userBgImage = settings.nowPlayingBgImagePath;
+    final modes = _availableBgModes(_userBgImage);
+    final effectiveBgMode =
+        modes.contains(_bgMode) ? _bgMode : NowPlayingBgMode.fluid;
     _ensureLyricsLoaded(track);
 
     final trackKey = track?.filePath ?? '';
@@ -160,6 +174,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
+        const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
+        const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
       },
       child: Focus(
         autofocus: true,
@@ -171,7 +187,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               // Animated background
               NowPlayingBackground(
                 coverPath: track?.coverPath,
-                mode: _bgMode,
+                mode: effectiveBgMode,
                 userImagePath: _userBgImage,
               ),
 
@@ -280,7 +296,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                         offsetSeconds,
                                       ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 40),
                           ],
                         ),
                       ),
@@ -344,20 +360,30 @@ class _NowPlayingTopBar extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onPanStart: (_) => windowManager.startDragging(),
-          child: SizedBox(
-            height: 36,
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                const Text(
-                  AppConstants.appName,
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+        SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              const Text(
+                AppConstants.appName,
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) => windowManager.startDragging(),
+                  onDoubleTap: () async {
+                    if (await windowManager.isMaximized()) {
+                      await windowManager.unmaximize();
+                    } else {
+                      await windowManager.maximize();
+                    }
+                  },
+                  child: const SizedBox.expand(),
                 ),
-                const Spacer(),
-                IconButton(
+              ),
+              IconButton(
                   icon: const Icon(Icons.remove, size: 16, color: Colors.white70),
                   tooltip: 'Minimize',
                   onPressed: windowManager.minimize,
@@ -381,7 +407,6 @@ class _NowPlayingTopBar extends StatelessWidget {
               ],
             ),
           ),
-        ),
         Align(
           alignment: Alignment.centerLeft,
           child: Padding(
@@ -422,34 +447,31 @@ class _TrackHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Hero(
-          tag: 'now_playing_cover',
-          child: Container(
-            width: AppConstants.nowPlayingCoverSize,
-            height: AppConstants.nowPlayingCoverSize,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white, width: 5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: track.coverPath != null && track.coverPath!.isNotEmpty
-                  ? Image.file(
-                      File(track.coverPath!),
-                      fit: BoxFit.cover,
-                      cacheWidth: 500,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => _coverPlaceholder(),
-                    )
-                  : _coverPlaceholder(),
-            ),
+        Container(
+          width: AppConstants.nowPlayingCoverSize,
+          height: AppConstants.nowPlayingCoverSize,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white, width: 5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: track.coverPath != null && track.coverPath!.isNotEmpty
+                ? Image.file(
+                    File(track.coverPath!),
+                    fit: BoxFit.cover,
+                    cacheWidth: 500,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => _coverPlaceholder(),
+                  )
+                : _coverPlaceholder(),
           ),
         ),
         const SizedBox(width: 24),
@@ -589,6 +611,15 @@ class _ControlsRow extends StatelessWidget {
           tooltip: 'Repeat',
           onPressed: playback.cycleRepeatMode,
         ),
+        if (playback.currentTrack != null && playback.currentTrack!.id > 0)
+          IconButton(
+            icon: const Icon(Icons.add, color: Colors.white, size: 22),
+            tooltip: 'Add to playlist',
+            onPressed: () => PlaylistPickerDialog.show(
+              context,
+              trackId: playback.currentTrack!.id,
+            ),
+          ),
         const SizedBox(width: 8),
         Icon(
           playback.volume == 0

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'package:shash_music/core/motion.dart';
 import 'package:shash_music/data/models/lyric_line.dart';
+import 'package:shash_music/services/font_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 
 /// Displays timed or plain lyrics inside a bounded area on [NowPlayingScreen].
@@ -33,6 +34,51 @@ class _LyricsViewState extends State<LyricsView> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _lineKeys = {};
   int _activeIndex = -1;
+  String? _resolvedFontFamily;
+  String? _loadingFontName;
+  Size? _lastViewportSize;
+
+  /// Discrete cached blur filters so [ImageFiltered] never reallocates
+  /// [ui.ImageFilter] objects across frames.
+  static final Map<int, ui.ImageFilter> _blurCache = {
+    1: ui.ImageFilter.blur(sigmaX: 0.9, sigmaY: 0.9),
+    2: ui.ImageFilter.blur(sigmaX: 1.5, sigmaY: 1.5),
+    3: ui.ImageFilter.blur(sigmaX: 2.1, sigmaY: 2.1),
+    4: ui.ImageFilter.blur(sigmaX: 2.6, sigmaY: 2.6),
+  };
+
+  void _ensureFont(String fontName) {
+    if (fontName == 'Default' || fontName.isEmpty) {
+      _resolvedFontFamily = null;
+      return;
+    }
+    if (_loadingFontName == fontName) return;
+    _loadingFontName = fontName;
+    SystemFontService.ensureFontLoaded(fontName).then((loaded) {
+      if (!mounted || _loadingFontName != fontName) return;
+      if (_resolvedFontFamily != loaded) {
+        setState(() => _resolvedFontFamily = loaded);
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _updateActiveLine();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (_lastViewportSize != null && _lastViewportSize != size) {
+      if (_activeIndex >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive());
+      }
+    }
+    _lastViewportSize = size;
+  }
 
   @override
   void didUpdateWidget(covariant LyricsView oldWidget) {
@@ -73,11 +119,23 @@ class _LyricsViewState extends State<LyricsView> {
     }
   }
 
-  void _scrollToActive() {
+  void _scrollToActive({int retries = 1}) {
     if (!mounted || !_scrollController.hasClients) return;
     final key = _lineKeys[_activeIndex];
     final ctx = key?.currentContext;
-    if (ctx == null) return;
+    if (ctx == null) {
+      if (retries > 0 && _activeIndex >= 0) {
+        final approx = (_activeIndex * 48.0).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
+        _scrollController.jumpTo(approx);
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _scrollToActive(retries: retries - 1),
+        );
+      }
+      return;
+    }
     Scrollable.ensureVisible(
       ctx,
       alignment: 0.38,
@@ -98,10 +156,8 @@ class _LyricsViewState extends State<LyricsView> {
       return const SizedBox.shrink();
     }
 
-    final fontFamily =
-        settings.lyricsFontFamily == 'Default' ? null : settings.lyricsFontFamily;
-    final textColor = Color(settings.lyricsTextColor);
-    final borderColor = Color(settings.lyricsBorderColor);
+    _ensureFont(settings.lyricsFontFamily);
+    final fontFamily = _resolvedFontFamily;
     final textAlign = switch (settings.lyricsAlignment) {
       'center' => TextAlign.center,
       'end' => TextAlign.end,
@@ -112,19 +168,16 @@ class _LyricsViewState extends State<LyricsView> {
       'end' => CrossAxisAlignment.end,
       _ => CrossAxisAlignment.start,
     };
-    final wrapAlign = switch (settings.lyricsAlignment) {
-      'center' => WrapAlignment.center,
-      'end' => WrapAlignment.end,
-      _ => WrapAlignment.start,
+    final align = switch (settings.lyricsAlignment) {
+      'center' => Alignment.center,
+      'end' => Alignment.centerRight,
+      _ => Alignment.centerLeft,
     };
-    final shadows = borderColor != textColor
-        ? [
-            Shadow(
-              color: borderColor.withValues(alpha: 0.7),
-              blurRadius: 3,
-            ),
-          ]
-        : null;
+
+    // Harmonoid-style sizing: small dim inactive lines, ~1.8x pure white active line,
+    // no shadow or outline.
+    final inactiveSize = settings.lyricsFontSizeMin.clamp(14.0, 24.0);
+    final activeSize = (inactiveSize * 1.8).clamp(26.0, 56.0);
 
     if (!lyrics.isTimed) {
       return SingleChildScrollView(
@@ -139,11 +192,10 @@ class _LyricsViewState extends State<LyricsView> {
                   line.text,
                   textAlign: textAlign,
                   style: TextStyle(
-                    color: textColor,
+                    color: Colors.white,
                     fontFamily: fontFamily,
-                    fontSize: settings.lyricsFontSizeMin.clamp(12, 48),
+                    fontSize: inactiveSize,
                     height: 1.45,
-                    shadows: shadows,
                   ),
                 ),
               ),
@@ -154,8 +206,10 @@ class _LyricsViewState extends State<LyricsView> {
 
     final effectivePos = widget.position + widget.offset;
     final animationsEnabled = settings.enableAnimations;
-    final minSize = settings.lyricsFontSizeMin;
-    final maxSize = settings.lyricsFontSizeMax;
+    final firstTs = lyrics.lines.first.timestamp;
+    final hasIntro = firstTs != null && firstTs > const Duration(milliseconds: 500);
+    final inIntro = hasIntro && _activeIndex < 0;
+    final itemCount = lyrics.lines.length + (hasIntro ? 1 : 0);
 
     return ShaderMask(
       shaderCallback: (bounds) => const LinearGradient(
@@ -173,88 +227,195 @@ class _LyricsViewState extends State<LyricsView> {
       child: ListView.builder(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(24, 48, 24, 96),
-        itemCount: lyrics.lines.length,
-        itemBuilder: (context, index) {
+        itemCount: itemCount,
+        itemBuilder: (context, rawIndex) {
+          if (hasIntro && rawIndex == 0) {
+            return _IntroDotsRow(
+              alignment: align,
+              active: inIntro,
+              duration: animationsEnabled
+                  ? AppMotion.duration(context, baseMs: 320)
+                  : Duration.zero,
+            );
+          }
+
+          final index = hasIntro ? rawIndex - 1 : rawIndex;
           final line = lyrics.lines[index];
           final isActive = index == _activeIndex;
-          final distance = _activeIndex < 0 ? 1 : (index - _activeIndex).abs();
-          final blurSigma = isActive ? 0.0 : (distance * 0.9).clamp(0.5, 3.2);
+          final distance =
+              _activeIndex < 0 ? index + 1 : (index - _activeIndex).abs();
+          final blurBucket = isActive ? 0 : distance.clamp(1, 4);
+          final blurFilter = blurBucket > 0 ? _blurCache[blurBucket] : null;
           final opacity = isActive
               ? 1.0
-              : (0.48 - (distance - 1) * 0.08).clamp(0.18, 0.48);
+              : (0.34 - (distance - 1) * 0.06).clamp(0.14, 0.34);
 
           final key = _lineKeys.putIfAbsent(index, () => GlobalKey());
 
-          return Padding(
+          return _LyricLineTile(
             key: key,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: InkWell(
-              onTap: line.timestamp != null
-                  ? () => widget.onSeek(line.timestamp!)
-                  : null,
-              borderRadius: BorderRadius.circular(8),
-              child: AnimatedDefaultTextStyle(
-                duration: animationsEnabled
-                    ? AppMotion.duration(context, baseMs: 260)
-                    : Duration.zero,
-                curve: AppMotion.decelerate,
-                style: TextStyle(
-                  color: textColor.withValues(alpha: opacity),
-                  fontFamily: fontFamily,
-                  fontSize: isActive
-                      ? (line.isBackground ? maxSize * 0.72 : maxSize)
-                      : (line.isBackground ? minSize * 0.85 : minSize),
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                  height: 1.25,
-                  shadows: shadows,
-                ),
-                child: blurSigma <= 0.1
-                    ? _buildLineContent(
-                        line, isActive, effectivePos, textAlign, wrapAlign, textColor)
-                    : ImageFiltered(
-                        imageFilter: ui.ImageFilter.blur(
-                          sigmaX: blurSigma,
-                          sigmaY: blurSigma,
-                        ),
-                        child: _buildLineContent(
-                            line, isActive, effectivePos, textAlign, wrapAlign, textColor),
-                      ),
-              ),
-            ),
+            line: line,
+            isActive: isActive,
+            effectivePos: effectivePos,
+            fontFamily: fontFamily,
+            activeSize: activeSize,
+            inactiveSize: inactiveSize,
+            opacity: opacity,
+            blurFilter: blurFilter,
+            textAlign: textAlign,
+            animDuration: animationsEnabled
+                ? AppMotion.duration(context, baseMs: 260)
+                : Duration.zero,
+            onTap: line.timestamp != null
+                ? () => widget.onSeek(line.timestamp!)
+                : null,
           );
         },
       ),
     );
   }
+}
 
-  Widget _buildLineContent(
-    LyricLine line,
-    bool isActive,
-    Duration effectivePos,
-    TextAlign textAlign,
-    WrapAlignment wrapAlign,
-    Color textColor,
-  ) {
-    if (!isActive || line.words.isEmpty) {
-      return Text(
-        line.text.isEmpty ? '♪' : line.text,
+class _IntroDotsRow extends StatelessWidget {
+  const _IntroDotsRow({
+    required this.alignment,
+    required this.active,
+    required this.duration,
+  });
+
+  final Alignment alignment;
+  final bool active;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: alignment,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: AnimatedOpacity(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          opacity: active ? 0.85 : 0.12,
+          child: AnimatedScale(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            scale: active ? 1.0 : 0.45,
+            alignment: alignment,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(
+                3,
+                (i) => Container(
+                  width: 8,
+                  height: 8,
+                  margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LyricLineTile extends StatelessWidget {
+  const _LyricLineTile({
+    super.key,
+    required this.line,
+    required this.isActive,
+    required this.effectivePos,
+    required this.fontFamily,
+    required this.activeSize,
+    required this.inactiveSize,
+    required this.opacity,
+    required this.blurFilter,
+    required this.textAlign,
+    required this.animDuration,
+    required this.onTap,
+  });
+
+  final LyricLine line;
+  final bool isActive;
+  final Duration effectivePos;
+  final String? fontFamily;
+  final double activeSize;
+  final double inactiveSize;
+  final double opacity;
+  final ui.ImageFilter? blurFilter;
+  final TextAlign textAlign;
+  final Duration animDuration;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = isActive
+        ? (line.isBackground ? activeSize * 0.72 : activeSize)
+        : (line.isBackground ? inactiveSize * 0.85 : inactiveSize);
+
+    final textWidget = _buildText(fontSize);
+    final filtered = blurFilter != null
+        ? RepaintBoundary(
+            child: ImageFiltered(
+              imageFilter: blurFilter!,
+              child: textWidget,
+            ),
+          )
+        : textWidget;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedDefaultTextStyle(
+          duration: animDuration,
+          curve: AppMotion.decelerate,
+          style: TextStyle(
+            color: isActive
+                ? Colors.white
+                : Colors.white.withValues(alpha: opacity),
+            fontFamily: fontFamily,
+            fontSize: fontSize,
+            fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+            height: 1.42,
+          ),
+          child: filtered,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildText(double fontSize) {
+    // Use Text.rich for word-timed lines so Devanagari/complex-script shaping,
+    // ligatures, and shirorekha stay continuous without seams.
+    if (isActive && line.words.isNotEmpty) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            for (final word in line.words)
+              TextSpan(
+                text: word.text,
+                style: TextStyle(
+                  color: word.timestamp <= effectivePos
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.45),
+                ),
+              ),
+          ],
+        ),
         textAlign: textAlign,
       );
     }
 
-    return Wrap(
-      alignment: wrapAlign,
-      children: [
-        for (final word in line.words)
-          Text(
-            word.text,
-            style: TextStyle(
-              color: word.timestamp <= effectivePos
-                  ? textColor
-                  : textColor.withValues(alpha: 0.45),
-            ),
-          ),
-      ],
+    return Text(
+      line.text.isEmpty ? '♪' : line.text,
+      textAlign: textAlign,
     );
   }
 }

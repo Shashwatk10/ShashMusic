@@ -147,7 +147,7 @@ class SettingsService extends ChangeNotifier {
   }
 
   bool get onlineLyricsEnabled =>
-      _prefs.getBool(_kOnlineLyricsEnabled) ?? true;
+      _prefs.getBool(_kOnlineLyricsEnabled) ?? false;
 
   set onlineLyricsEnabled(bool value) {
     _prefs.setBool(_kOnlineLyricsEnabled, value);
@@ -245,8 +245,18 @@ class SettingsService extends ChangeNotifier {
   set savedPositionMs(int v) => _prefs.setInt('savedPositionMs', v);
 
   // ── Per-tab sort, order & view mode ───────────────────────────────────
-  String getTabSort(String tab, String defaultSort) =>
-      _prefs.getString('sort_$tab') ?? defaultSort;
+  String getTabSort(String tab, String defaultSort) {
+    final saved = _prefs.getString('sort_$tab');
+    if (saved == null) return defaultSort;
+    if (tab == 'tracks' || tab == 'albums') {
+      const valid = {'Year', 'A-Z', 'Date Added'};
+      return valid.contains(saved) ? saved : 'Date Added';
+    }
+    if (tab == 'artists') {
+      return saved == 'A-Z' ? saved : 'A-Z';
+    }
+    return saved;
+  }
   void setTabSort(String tab, String value) =>
       _prefs.setString('sort_$tab', value);
 
@@ -277,6 +287,17 @@ class SettingsService extends ChangeNotifier {
       _prefs.getString('nowPlayingBgMode') ?? 'fluid';
   set nowPlayingBgMode(String v) {
     _prefs.setString('nowPlayingBgMode', v);
+    notifyListeners();
+  }
+
+  String? get nowPlayingBgImagePath =>
+      _prefs.getString('nowPlayingBgImagePath');
+  set nowPlayingBgImagePath(String? v) {
+    if (v == null || v.isEmpty) {
+      _prefs.remove('nowPlayingBgImagePath');
+    } else {
+      _prefs.setString('nowPlayingBgImagePath', v);
+    }
     notifyListeners();
   }
 

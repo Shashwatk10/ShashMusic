@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shashwat Kushwaha
 
-import 'dart:io';
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/platform/platform_bridge.dart';
+import 'package:shash_music/services/cover_service.dart';
 import 'package:shash_music/services/library_service.dart';
 import 'package:shash_music/services/playback_service.dart';
 import 'package:shash_music/services/scanner_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/ui/library/library_toolbar.dart';
 import 'package:shash_music/ui/library/track_menu.dart';
+import 'package:shash_music/ui/widgets/app_interactive.dart';
+import 'package:shash_music/ui/widgets/cover_image.dart';
 
 /// Table and grid views of tracks for the TRACKS tab.
 class TracksView extends StatefulWidget {
@@ -24,8 +27,10 @@ class TracksView extends StatefulWidget {
   State<TracksView> createState() => _TracksViewState();
 }
 
-class _TracksViewState extends State<TracksView> {
+class _TracksViewState extends State<TracksView>
+    with AutomaticKeepAliveClientMixin {
   List<Track> _tracks = [];
+  List<Track> _visible = [];
   bool _loading = true;
   String _sortBy = 'Title';
   bool _ascending = true;
@@ -33,24 +38,65 @@ class _TracksViewState extends State<TracksView> {
   final Set<int> _selectedIds = <int>{};
   late ScannerService _scanner;
   bool _wasScanning = false;
+  final ScrollController _scrollController = ScrollController();
+  int _lastPrecacheIndex = -1;
+  Timer? _precacheTimer;
+  int _loadGen = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
     final settings = context.read<SettingsService>();
-    _sortBy = settings.getTabSort('tracks', 'Title');
+    _sortBy = settings.getTabSort('tracks', 'Date Added');
     _ascending = settings.getTabAscending('tracks');
     _gridView = settings.tracksGridView;
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
     _scanner.addListener(_onScannerChanged);
+    _scrollController.addListener(_onScroll);
     _loadTracks();
   }
 
   @override
+  void didUpdateWidget(covariant TracksView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      setState(() => _visible = _sorted(_tracks));
+    }
+  }
+
+  @override
   void dispose() {
+    _precacheTimer?.cancel();
+    _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _visible.isEmpty) return;
+    _precacheTimer?.cancel();
+    _precacheTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || !_scrollController.hasClients || _visible.isEmpty) return;
+      final approxIdx = _gridView
+          ? (_scrollController.offset / 86).floor() * 4
+          : (_scrollController.offset / 52).floor();
+      final startIdx = approxIdx.clamp(0, _visible.length);
+      if ((startIdx - _lastPrecacheIndex).abs() < 6) return;
+      _lastPrecacheIndex = startIdx;
+      final end = (startIdx + 4).clamp(0, _visible.length);
+      final w = _gridView ? 148 : 104;
+      for (var i = startIdx; i < end; i++) {
+        CoverThumbnailService.precache(
+          context,
+          _visible[i].coverPath,
+          targetWidth: w,
+        );
+      }
+    });
   }
 
   void _onScannerChanged() {
@@ -62,10 +108,12 @@ class _TracksViewState extends State<TracksView> {
   }
 
   Future<void> _loadTracks() async {
+    final gen = ++_loadGen;
     final list = await context.read<LibraryService>().getTracks();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
-      _tracks = _sorted(list);
+      _tracks = List<Track>.unmodifiable(list);
+      _visible = _sorted(_tracks);
       _loading = false;
     });
   }
@@ -83,10 +131,8 @@ class _TracksViewState extends State<TracksView> {
             .toList();
     list.sort((a, b) {
       var cmp = switch (_sortBy) {
-        'Artist' => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
-        'Album' => (a.album ?? '').toLowerCase().compareTo((b.album ?? '').toLowerCase()),
         'Year' => (a.year ?? 0).compareTo(b.year ?? 0),
-        'Date added' => a.dateAdded.compareTo(b.dateAdded),
+        'Date Added' => a.dateAdded.compareTo(b.dateAdded),
         _ => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       };
       if (cmp == 0) {
@@ -97,7 +143,7 @@ class _TracksViewState extends State<TracksView> {
       }
       return _ascending ? cmp : -cmp;
     });
-    return list;
+    return List<Track>.unmodifiable(list);
   }
 
   Future<void> _rescan() async {
@@ -138,15 +184,16 @@ class _TracksViewState extends State<TracksView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isScanning = context.watch<ScannerService>().isScanning;
-    final visible = _sorted(_tracks);
+    final visible = _visible;
 
     return Stack(
       children: [
         Column(
           children: [
             LibraryToolbar(
-              sortOptions: const ['Title', 'Artist', 'Album', 'Year', 'Date added'],
+              sortOptions: const ['Year', 'A-Z', 'Date Added'],
               selectedSort: _sortBy,
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
@@ -168,15 +215,23 @@ class _TracksViewState extends State<TracksView> {
                 context.read<SettingsService>().setTabSort('tracks', v);
                 setState(() {
                   _sortBy = v;
-                  _tracks = _sorted(_tracks);
+                  _visible = _sorted(_tracks);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('tracks', asc);
                 setState(() {
                   _ascending = asc;
-                  _tracks = _sorted(_tracks);
+                  _visible = _sorted(_tracks);
+                  _lastPrecacheIndex = -1;
                 });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
@@ -224,12 +279,14 @@ class _TracksViewState extends State<TracksView> {
                 _HeaderRow(cols: cols),
                 Expanded(
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.only(bottom: 72),
                     itemCount: visible.length,
                     itemExtent: 52,
                     itemBuilder: (context, index) {
                       final track = visible[index];
                       return _TrackRow(
+                        key: ValueKey(track.id),
                         track: track,
                         cols: cols,
                         selected: _selectedIds.contains(track.id),
@@ -256,6 +313,7 @@ class _TracksViewState extends State<TracksView> {
         final width = constraints.maxWidth;
         final crossAxisCount = (width / 330).floor().clamp(1, 5);
         return GridView.builder(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
@@ -267,6 +325,7 @@ class _TracksViewState extends State<TracksView> {
           itemBuilder: (context, index) {
             final track = visible[index];
             return _TrackGridCard(
+              key: ValueKey(track.id),
               track: track,
               selected: _selectedIds.contains(track.id),
               onToggleSelect: () => _toggleSelection(track.id),
@@ -389,6 +448,7 @@ class _HeaderRow extends StatelessWidget {
 
 class _TrackRow extends StatefulWidget {
   const _TrackRow({
+    super.key,
     required this.track,
     required this.cols,
     required this.selected,
@@ -409,14 +469,14 @@ class _TrackRow extends StatefulWidget {
 }
 
 class _TrackRowState extends State<_TrackRow> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final border = cs.outlineVariant.withValues(alpha: 0.22);
-    final showCheckbox = _hovered || widget.selected;
+    final isPlaying = context.select<PlaybackService, bool>(
+      (p) => p.currentTrack?.filePath == widget.track.filePath,
+    );
 
     Widget cell(double width, Widget child) {
       return Container(
@@ -431,56 +491,42 @@ class _TrackRowState extends State<_TrackRow> {
       );
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        onSecondaryTapDown: (d) => showTrackContextMenu(
+    return AppInteractive(
+      isPlaying: isPlaying,
+      onTap: widget.onTap,
+      onSecondaryTapDown: (d) => showTrackContextMenu(
+        context: context,
+        track: widget.track,
+        globalPosition: d.globalPosition,
+        onDeleted: widget.onChanged,
+        onRefreshed: widget.onChanged,
+      ),
+      onLongPress: () {
+        final box = context.findRenderObject() as RenderBox?;
+        final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+        showTrackContextMenu(
           context: context,
           track: widget.track,
-          globalPosition: d.globalPosition,
+          globalPosition: pos,
           onDeleted: widget.onChanged,
           onRefreshed: widget.onChanged,
+        );
+      },
+      child: Container(
+        height: 52,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: border, width: 1)),
         ),
-        onLongPress: () {
-          final box = context.findRenderObject() as RenderBox?;
-          final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-          showTrackContextMenu(
-            context: context,
-            track: widget.track,
-            globalPosition: pos,
-            onDeleted: widget.onChanged,
-            onRefreshed: widget.onChanged,
-          );
-        },
-        child: Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? cs.primary.withValues(alpha: 0.08)
-                : null,
-            border: Border(bottom: BorderSide(color: border, width: 1)),
-          ),
           child: Row(
             children: [
-              Container(
-                width: widget.cols.cover,
-                height: 52,
-                decoration: BoxDecoration(
-                  border: Border(right: BorderSide(color: border, width: 1)),
+                Container(
+                  width: widget.cols.cover,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    border: Border(right: BorderSide(color: border, width: 1)),
+                  ),
+                  child: _buildTrackCover(widget.track, cs, cacheSize: 104),
                 ),
-                child: showCheckbox
-                    ? Container(
-                        color: cs.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: Checkbox(
-                          value: widget.selected,
-                          onChanged: (_) => widget.onToggleSelect(),
-                        ),
-                      )
-                    : _buildTrackCover(widget.track, cs, cacheSize: 104),
-              ),
               cell(
                 widget.cols.title,
                 Text(
@@ -551,13 +597,13 @@ class _TrackRowState extends State<_TrackRow> {
             ],
           ),
         ),
-      ),
     );
   }
 }
 
 class _TrackGridCard extends StatefulWidget {
   const _TrackGridCard({
+    super.key,
     required this.track,
     required this.selected,
     required this.onToggleSelect,
@@ -576,62 +622,47 @@ class _TrackGridCard extends StatefulWidget {
 }
 
 class _TrackGridCardState extends State<_TrackGridCard> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final showCheckbox = _hovered || widget.selected;
+    final isPlaying = context.select<PlaybackService, bool>(
+      (p) => p.currentTrack?.filePath == widget.track.filePath,
+    );
     final albumPart = widget.track.album ?? 'Unknown Album';
     final subline = widget.track.year != null
         ? '$albumPart • ${widget.track.year}'
         : albumPart;
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Material(
-        color: widget.selected
-            ? cs.primary.withValues(alpha: 0.12)
-            : cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onTap,
-          onSecondaryTapDown: (d) => showTrackContextMenu(
-            context: context,
-            track: widget.track,
-            globalPosition: d.globalPosition,
-            onDeleted: widget.onChanged,
-            onRefreshed: widget.onChanged,
-          ),
-          onLongPress: () {
-            final box = context.findRenderObject() as RenderBox?;
-            final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-            showTrackContextMenu(
-              context: context,
-              track: widget.track,
-              globalPosition: pos,
-              onDeleted: widget.onChanged,
-              onRefreshed: widget.onChanged,
-            );
-          },
-          child: Row(
+    return AppInteractive(
+      isPlaying: isPlaying,
+      backgroundColor: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
+      onTap: widget.onTap,
+      onSecondaryTapDown: (d) => showTrackContextMenu(
+        context: context,
+        track: widget.track,
+        globalPosition: d.globalPosition,
+        onDeleted: widget.onChanged,
+        onRefreshed: widget.onChanged,
+      ),
+      onLongPress: () {
+        final box = context.findRenderObject() as RenderBox?;
+        final pos = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+        showTrackContextMenu(
+          context: context,
+          track: widget.track,
+          globalPosition: pos,
+          onDeleted: widget.onChanged,
+          onRefreshed: widget.onChanged,
+        );
+      },
+      child: Row(
             children: [
               SizedBox(
                 width: 74,
                 height: 74,
-                child: showCheckbox
-                    ? Container(
-                        color: cs.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: Checkbox(
-                          value: widget.selected,
-                          onChanged: (_) => widget.onToggleSelect(),
-                        ),
-                      )
-                    : _buildTrackCover(widget.track, cs, cacheSize: 148),
+                child: _buildTrackCover(widget.track, cs, cacheSize: 148),
               ),
               Expanded(
                 child: Padding(
@@ -671,8 +702,6 @@ class _TrackGridCardState extends State<_TrackGridCard> {
               ),
             ],
           ),
-        ),
-      ),
     );
   }
 }
@@ -727,26 +756,9 @@ class _HoverLinkTextState extends State<_HoverLinkText> {
 }
 
 Widget _buildTrackCover(Track track, ColorScheme cs, {required int cacheSize}) {
-  if (track.coverPath != null && track.coverPath!.isNotEmpty) {
-    return Image.file(
-      File(track.coverPath!),
-      fit: BoxFit.cover,
-      cacheWidth: cacheSize,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => _coverPlaceholder(cs),
-    );
-  }
-  return _coverPlaceholder(cs);
-}
-
-Widget _coverPlaceholder(ColorScheme cs) {
-  return Container(
-    color: cs.surfaceContainerHighest,
-    alignment: Alignment.center,
-    child: Icon(
-      Icons.music_note,
-      size: 20,
-      color: cs.onSurface.withValues(alpha: 0.3),
-    ),
+  return CoverImage(
+    coverPath: track.coverPath,
+    cacheWidth: cacheSize,
+    iconSize: 20,
   );
 }

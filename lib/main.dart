@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -17,9 +18,9 @@ import 'package:shash_music/services/app_logger.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Generous cover-art memory cache for hitch-free scrolling.
-  PaintingBinding.instance.imageCache.maximumSize = 2000;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 256 * 1024 * 1024;
+  // Bounded cover-art memory cache for smooth scrolling without GPU bloat.
+  PaintingBinding.instance.imageCache.maximumSize = 500;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 128 * 1024 * 1024;
 
   final localAppData = Platform.environment['LOCALAPPDATA'];
   if (localAppData != null && localAppData.isNotEmpty) {
@@ -34,6 +35,15 @@ void main(List<String> args) async {
     AppLogger.log('Unhandled platform error', error, stack);
     return true;
   };
+  final isolateErrorPort = RawReceivePort((dynamic pair) {
+    if (pair is List && pair.length >= 2) {
+      AppLogger.log('Isolate error: ${pair[0]}', null,
+          StackTrace.fromString('${pair[1]}'));
+    } else {
+      AppLogger.log('Isolate error: $pair');
+    }
+  });
+  Isolate.current.addErrorListener(isolateErrorPort.sendPort);
 
   MediaKit.ensureInitialized();
   await windowManager.ensureInitialized();
@@ -89,14 +99,14 @@ void main(List<String> args) async {
 
   final savedSize = di != null && di.settingsService.hasWindowState
       ? Size(
-          di.settingsService.windowWidth.clamp(960.0, 3840.0),
-          di.settingsService.windowHeight.clamp(600.0, 2160.0),
+          di.settingsService.windowWidth.clamp(800.0, 3840.0),
+          di.settingsService.windowHeight.clamp(560.0, 2160.0),
         )
       : const Size(1440, 900);
 
   final windowOptions = WindowOptions(
     size: savedSize,
-    minimumSize: const Size(960, 600),
+    minimumSize: const Size(800, 560),
     backgroundColor: const Color(0xFF141318),
     title: 'Shash Music',
     titleBarStyle: TitleBarStyle.hidden,

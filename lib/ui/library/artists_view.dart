@@ -26,19 +26,26 @@ class ArtistsView extends StatefulWidget {
   State<ArtistsView> createState() => _ArtistsViewState();
 }
 
-class _ArtistsViewState extends State<ArtistsView> {
+class _ArtistsViewState extends State<ArtistsView>
+    with AutomaticKeepAliveClientMixin {
   List<Artist> _artists = [];
+  List<Artist> _visible = [];
   bool _loading = true;
   String _sortBy = 'A to Z';
   bool _ascending = true;
   late ScannerService _scanner;
   bool _wasScanning = false;
+  final ScrollController _scrollController = ScrollController();
+  int _loadGen = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
     final settings = context.read<SettingsService>();
-    _sortBy = settings.getTabSort('artists', 'A to Z');
+    _sortBy = settings.getTabSort('artists', 'A-Z');
     _ascending = settings.getTabAscending('artists');
     _scanner = context.read<ScannerService>();
     _wasScanning = _scanner.isScanning;
@@ -47,7 +54,16 @@ class _ArtistsViewState extends State<ArtistsView> {
   }
 
   @override
+  void didUpdateWidget(covariant ArtistsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      setState(() => _visible = _sorted(_artists));
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController.dispose();
     _scanner.removeListener(_onScannerChanged);
     super.dispose();
   }
@@ -59,10 +75,12 @@ class _ArtistsViewState extends State<ArtistsView> {
   }
 
   Future<void> _load() async {
+    final gen = ++_loadGen;
     final list = await context.read<LibraryService>().getArtists();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
-      _artists = _sorted(list);
+      _artists = List<Artist>.unmodifiable(list);
+      _visible = _sorted(_artists);
       _loading = false;
     });
   }
@@ -74,14 +92,11 @@ class _ArtistsViewState extends State<ArtistsView> {
         : input.where((a) => a.name.toLowerCase().contains(q)).toList();
 
     filtered.sort((a, b) {
-      final cmp = switch (_sortBy) {
-        'Tracks' => a.trackCount.compareTo(b.trackCount),
-        'Albums' => a.albumCount.compareTo(b.albumCount),
-        _ => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      };
+      var cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (cmp == 0) cmp = a.id.compareTo(b.id);
       return _ascending ? cmp : -cmp;
     });
-    return filtered;
+    return List<Artist>.unmodifiable(filtered);
   }
 
   Future<void> _addFolderAndScan() async {
@@ -104,26 +119,39 @@ class _ArtistsViewState extends State<ArtistsView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isScanning = context.watch<ScannerService>().isScanning;
-    final visible = _sorted(_artists);
+    final visible = _visible;
 
     return Stack(
       children: [
         Column(
           children: [
             LibraryToolbar(
-              sortOptions: const ['A to Z', 'Tracks', 'Albums'],
+              sortOptions: const ['A-Z'],
               selectedSort: _sortBy,
               ascending: _ascending,
               onPlayAll: () => _playAll(shuffle: false),
               onShuffle: () => _playAll(shuffle: true),
               onSortChanged: (v) {
                 context.read<SettingsService>().setTabSort('artists', v);
-                setState(() => _sortBy = v);
+                setState(() {
+                  _sortBy = v;
+                  _visible = _sorted(_artists);
+                });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               onOrderChanged: (asc) {
                 context.read<SettingsService>().setTabAscending('artists', asc);
-                setState(() => _ascending = asc);
+                setState(() {
+                  _ascending = asc;
+                  _visible = _sorted(_artists);
+                });
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
             ),
             if (isScanning) const LinearProgressIndicator(minHeight: 2),
@@ -136,6 +164,7 @@ class _ArtistsViewState extends State<ArtistsView> {
                           onAddFolder: _addFolderAndScan,
                         )
                       : GridView.builder(
+                          controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 72),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -147,9 +176,14 @@ class _ArtistsViewState extends State<ArtistsView> {
                           itemCount: visible.length,
                           itemBuilder: (ctx, i) {
                             final artist = visible[i];
+                            final hasImage = artist.imagePath != null &&
+                                File(artist.imagePath!).existsSync();
                             return Builder(
+                              key: ValueKey(artist.id),
                               builder: (cardCtx) => InkWell(
                                 borderRadius: BorderRadius.circular(12),
+                                mouseCursor: SystemMouseCursors.click,
+                                hoverDuration: const Duration(milliseconds: 120),
                                 onTap: () => Navigator.of(context).push(
                                   AppMotion.containerTransformRoute<void>(
                                     context,
@@ -169,11 +203,10 @@ class _ArtistsViewState extends State<ArtistsView> {
                                     backgroundColor: Theme.of(context)
                                         .colorScheme
                                         .surfaceContainerHighest,
-                                    backgroundImage: artist.imagePath != null &&
-                                            File(artist.imagePath!).existsSync()
+                                    backgroundImage: hasImage
                                         ? FileImage(File(artist.imagePath!))
                                         : null,
-                                    child: artist.imagePath == null
+                                    child: !hasImage
                                         ? Icon(
                                             Icons.person_outline,
                                             size: 44,

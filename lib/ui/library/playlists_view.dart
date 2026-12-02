@@ -25,8 +25,12 @@ class PlaylistsView extends StatefulWidget {
   State<PlaylistsView> createState() => _PlaylistsViewState();
 }
 
-class _PlaylistsViewState extends State<PlaylistsView> {
+class _PlaylistsViewState extends State<PlaylistsView>
+    with AutomaticKeepAliveClientMixin {
   List<Playlist> _playlists = [];
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -109,6 +113,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Stack(

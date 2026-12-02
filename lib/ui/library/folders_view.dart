@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Shashwat Kushwaha
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -23,12 +24,55 @@ class FoldersView extends StatefulWidget {
   State<FoldersView> createState() => _FoldersViewState();
 }
 
-class _FoldersViewState extends State<FoldersView> {
+class _FoldersViewState extends State<FoldersView>
+    with AutomaticKeepAliveClientMixin {
   String? _currentPath;
   bool _showHidden = false;
+  List<Directory> _folders = [];
+  List<File> _files = [];
+  String? _loadedPath = '__init__';
+  bool? _loadedShowHidden;
+  String _loadedRootsKey = '';
+
+  @override
+  bool get wantKeepAlive => true;
+
+  void _ensureDirectoryLoaded(List<String> roots) {
+    final rootsKey = roots.join('|');
+    if (_loadedPath == _currentPath &&
+        _loadedShowHidden == _showHidden &&
+        _loadedRootsKey == rootsKey) {
+      return;
+    }
+    _loadedPath = _currentPath;
+    _loadedShowHidden = _showHidden;
+    _loadedRootsKey = rootsKey;
+    final targetPath = _currentPath;
+    final showHidden = _showHidden;
+    final rootsCopy = List<String>.from(roots);
+    final exts = AppConstants.supportedAudioExtensions.map((e) => '.$e').toSet();
+
+    Isolate.run(() => _listDirectoryInIsolate(
+          targetPath,
+          showHidden,
+          rootsCopy,
+          exts,
+        )).then((res) {
+      if (!mounted ||
+          _loadedPath != targetPath ||
+          _loadedShowHidden != showHidden) {
+        return;
+      }
+      setState(() {
+        _folders = res.folders.map((e) => Directory(e)).toList();
+        _files = res.files.map((e) => File(e)).toList();
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final settings = context.watch<SettingsService>();
     final isGrid = settings.foldersGridView;
     final scanner = context.watch<ScannerService>();
@@ -48,32 +92,9 @@ class _FoldersViewState extends State<FoldersView> {
       );
     }
 
-    final folders = <Directory>[];
-    final files = <File>[];
-    final exts = AppConstants.supportedAudioExtensions.map((e) => '.$e').toSet();
-
-    if (_currentPath == null) {
-      for (final r in roots) {
-        final d = Directory(r);
-        if (d.existsSync()) folders.add(d);
-      }
-    } else {
-      final dir = Directory(_currentPath!);
-      if (dir.existsSync()) {
-        for (final entity in dir.listSync()) {
-          final name = p.basename(entity.path);
-          if (!_showHidden && name.startsWith('.')) continue;
-          if (entity is Directory) {
-            folders.add(entity);
-          } else if (entity is File &&
-              exts.contains(p.extension(entity.path).toLowerCase())) {
-            files.add(entity);
-          }
-        }
-        folders.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
-        files.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
-      }
-    }
+    _ensureDirectoryLoaded(roots);
+    final folders = _folders;
+    final files = _files;
 
     return Stack(
       children: [
@@ -239,3 +260,44 @@ class _FoldersViewState extends State<FoldersView> {
     }
   }
 }
+
+/// Lists directory contents off the UI isolate without capturing any [State].
+({List<String> folders, List<String> files}) _listDirectoryInIsolate(
+  String? targetPath,
+  bool showHidden,
+  List<String> rootsCopy,
+  Set<String> exts,
+) {
+  final folders = <String>[];
+  final files = <String>[];
+  if (targetPath == null) {
+    for (final r in rootsCopy) {
+      if (Directory(r).existsSync()) {
+        folders.add(r);
+      }
+    }
+    return (folders: folders, files: files);
+  }
+  final dir = Directory(targetPath);
+  if (!dir.existsSync()) {
+    return (folders: folders, files: files);
+  }
+  try {
+    for (final entity in dir.listSync(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (!showHidden && name.startsWith('.')) continue;
+      if (entity is Directory) {
+        folders.add(entity.path);
+      } else if (entity is File) {
+        final ext = p.extension(entity.path).toLowerCase();
+        if (exts.contains(ext)) {
+          files.add(entity.path);
+        }
+      }
+    }
+    folders.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    files.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  } catch (_) {}
+  return (folders: folders, files: files);
+}
+

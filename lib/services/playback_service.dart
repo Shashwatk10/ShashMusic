@@ -9,6 +9,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:shash_music/data/database.dart';
 import 'package:shash_music/data/models/track.dart';
 import 'package:shash_music/services/audio_service.dart';
+import 'package:shash_music/services/palette_service.dart';
 import 'package:shash_music/services/queue_service.dart';
 import 'package:shash_music/services/settings_service.dart';
 import 'package:shash_music/services/smtc_service.dart';
@@ -118,13 +119,32 @@ class PlaybackService extends ChangeNotifier {
   double get volume => _volume;
 
   // ── Playback commands ─────────────────────────────────────────────────
+  Timer? _postSkipDebounce;
+
   Future<void> _startTrack(Track track) async {
-    _smtc.updateTrack(track);
-    if (track.id > 0) {
-      _db?.addToHistory(track.id);
-    }
     saveState();
+    _postSkipDebounce?.cancel();
+    _postSkipDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (_queue.currentTrack?.filePath != track.filePath) return;
+      _smtc.updateTrack(track);
+      if (track.id > 0) {
+        _db?.addToHistory(track.id);
+      }
+      _prewarmPalettes();
+    });
     await _audio.play(track.filePath);
+  }
+
+  void _prewarmPalettes() {
+    final cur = _queue.currentTrack;
+    if (cur != null) {
+      PaletteService.extractPalette(cur.coverPath);
+    }
+    final q = _queue.queue;
+    final nextIdx = _queue.currentIndex + 1;
+    if (nextIdx >= 0 && nextIdx < q.length) {
+      PaletteService.extractPalette(q[nextIdx].coverPath);
+    }
   }
 
   Future<void> play(Track track) async {
@@ -167,8 +187,8 @@ class PlaybackService extends ChangeNotifier {
   Future<void> playNext() async {
     if (_queue.next()) {
       final track = _queue.currentTrack;
-      if (track != null) await _startTrack(track);
       notifyListeners();
+      if (track != null) await _startTrack(track);
     } else {
       await _audio.stop();
       notifyListeners();
@@ -184,8 +204,8 @@ class PlaybackService extends ChangeNotifier {
     }
     if (_queue.previous()) {
       final track = _queue.currentTrack;
-      if (track != null) await _startTrack(track);
       notifyListeners();
+      if (track != null) await _startTrack(track);
     }
   }
 
@@ -240,6 +260,7 @@ class PlaybackService extends ChangeNotifier {
         _position = pos;
         positionNotifier.value = pos;
         _duration = current.duration;
+        _prewarmPalettes();
         await _audio.preparePaused(current.filePath, pos);
       }
       notifyListeners();
@@ -256,6 +277,28 @@ class PlaybackService extends ChangeNotifier {
 
   Future<void> resume() async {
     await _audio.resume();
+    notifyListeners();
+  }
+
+  /// Releases the underlying audio player's file handle (e.g. before safe tag
+  /// writing on Windows) without clearing the queue.
+  Future<void> releaseFileHandle() async {
+    await _audio.stop();
+  }
+
+  /// Reopens the current track (after tag editing) at [position].
+  Future<void> reopenCurrentAt(Duration position, {required bool play}) async {
+    final track = _queue.currentTrack;
+    if (track == null) return;
+    if (play) {
+      await _audio.play(track.filePath);
+      if (position > Duration.zero) {
+        await _audio.seek(position);
+      }
+    } else {
+      await _audio.preparePaused(track.filePath, position);
+    }
+    _smtc.updateTrack(track);
     notifyListeners();
   }
 
@@ -311,6 +354,7 @@ class PlaybackService extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _postSkipDebounce?.cancel();
     _sleepTimer?.cancel();
     _completionSub.cancel();
     _playingSub.cancel();

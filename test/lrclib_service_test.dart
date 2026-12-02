@@ -154,4 +154,36 @@ void main() {
     );
     expect(res, isNull);
   });
+
+  test('clearCache only clears online cache; embedded & local .lrc survive', () async {
+    final tempDir = Directory.systemTemp.createTempSync('shash_lyrics_test_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+
+    final songFile = File('${tempDir.path}\\song.flac')..writeAsBytesSync([0]);
+    File('${tempDir.path}\\song.lrc')
+        .writeAsStringSync('[00:01.00]Local sidecar lyric');
+
+    final svc = LrclibService(':memory:');
+    addTearDown(svc.dispose);
+
+    final track = Track(
+      id: 1,
+      title: 'Local',
+      artist: 'Artist',
+      duration: const Duration(minutes: 3),
+      filePath: songFile.path,
+      fileSize: 10,
+      dateAdded: DateTime(2026),
+      dateModified: DateTime(2026),
+    );
+
+    final before = await svc.resolveLyrics(track, onlineEnabled: false);
+    expect(before?.lines.first.text, 'Local sidecar lyric');
+
+    svc.clearCache();
+    expect(svc.cacheVersion, 1);
+
+    final after = await svc.resolveLyrics(track, onlineEnabled: false);
+    expect(after?.lines.first.text, 'Local sidecar lyric');
+  });
 }

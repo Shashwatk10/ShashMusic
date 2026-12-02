@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:media_kit/media_kit.dart';
+import 'package:shash_music/services/app_logger.dart';
 
 /// Low-level audio playback wrapper around libmpv via `media_kit`.
 ///
@@ -11,7 +12,12 @@ import 'package:media_kit/media_kit.dart';
 /// 10-band equalizer, and dual-player crossfade.
 class AudioService {
   AudioService({bool testMode = false})
-      : _players = testMode ? const [] : [Player(), Player()];
+      : _players = testMode
+            ? const []
+            : [
+                Player(configuration: const PlayerConfiguration(pitch: true)),
+                Player(configuration: const PlayerConfiguration(pitch: true)),
+              ];
 
   final List<Player> _players;
   int _activeIndex = 0;
@@ -30,6 +36,16 @@ class AudioService {
   Timer? _fadeTimer;
   bool _disposed = false;
   int _playGeneration = 0;
+  Future<void> _commandQueue = Future<void>.value();
+
+  Future<void> _enqueue(Future<void> Function() fn) {
+    final next = _commandQueue.then((_) async {
+      if (_disposed) return;
+      await fn();
+    });
+    _commandQueue = next.catchError((Object _) {});
+    return next;
+  }
 
   // ── Streams ───────────────────────────────────────────────────────────
   Stream<Duration> get positionStream =>
@@ -53,32 +69,39 @@ class AudioService {
   int get crossfadeSeconds => _crossfadeSeconds;
 
   // ── Controls ──────────────────────────────────────────────────────────
-  Future<void> play(String filePath) async {
+  Future<void> play(String filePath) {
     _fadeTimer?.cancel();
     _fadeTimer = null;
     final gen = ++_playGeneration;
-    if (isTestMode || _disposed) return;
+    if (isTestMode || _disposed) return Future<void>.value();
 
-    if (_crossfadeEnabled && player.state.playing) {
-      await _crossfadeTo(filePath, gen);
-      return;
-    }
-    await _secondaryPlayer.stop();
-    if (_disposed || gen != _playGeneration) return;
-    await player.open(Media(filePath));
-    if (_disposed || gen != _playGeneration) return;
-    await _applyPlaybackParams(player, _effectiveVolume());
+    return _enqueue(() async {
+      if (_disposed || gen != _playGeneration) return;
+      if (_crossfadeEnabled && player.state.playing) {
+        await _crossfadeTo(filePath, gen);
+        return;
+      }
+      await _secondaryPlayer.stop();
+      if (_disposed || gen != _playGeneration) return;
+      await player.open(Media(filePath));
+      if (_disposed || gen != _playGeneration) return;
+      await _applyPlaybackParams(player, _effectiveVolume());
+    });
   }
 
   /// Opens [filePath] in a paused state and seeks to [position] (used on startup restore).
-  Future<void> preparePaused(String filePath, Duration position) async {
-    if (isTestMode || _disposed) return;
-    await player.open(Media(filePath), play: false);
-    if (_disposed) return;
-    await _applyPlaybackParams(player, _effectiveVolume());
-    if (position > Duration.zero) {
-      await player.seek(position);
-    }
+  Future<void> preparePaused(String filePath, Duration position) {
+    if (isTestMode || _disposed) return Future<void>.value();
+    final gen = ++_playGeneration;
+    return _enqueue(() async {
+      if (_disposed || gen != _playGeneration) return;
+      await player.open(Media(filePath), play: false);
+      if (_disposed || gen != _playGeneration) return;
+      await _applyPlaybackParams(player, _effectiveVolume());
+      if (position > Duration.zero && gen == _playGeneration) {
+        await player.seek(position);
+      }
+    });
   }
 
   Future<void> _crossfadeTo(String filePath, int gen) async {
@@ -119,38 +142,38 @@ class AudioService {
 
   Future<void> _applyPlaybackParams(Player p, double vol) async {
     await p.setVolume(vol);
-    final platform = p.platform;
-    if (platform is NativePlayer) {
-      await platform.setProperty('audio-pitch-correction', 'yes');
-    }
-    await p.setRate(_speed);
     await _rebuildAudioFiltersFor(p);
   }
 
   double _effectiveVolume() => (_volume * _volumeBoost).clamp(0.0, 200.0);
 
-  Future<void> pause() async {
+  Future<void> pause() {
     _fadeTimer?.cancel();
-    if (isTestMode) return;
-    await player.pause();
-    await _secondaryPlayer.stop();
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() async {
+      await player.pause();
+      await _secondaryPlayer.stop();
+    });
   }
 
-  Future<void> resume() async {
-    if (isTestMode) return;
-    await player.play();
+  Future<void> resume() {
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() => player.play());
   }
 
-  Future<void> stop() async {
+  Future<void> stop() {
     _fadeTimer?.cancel();
-    if (isTestMode) return;
-    await player.stop();
-    await _secondaryPlayer.stop();
+    ++_playGeneration;
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() async {
+      await player.stop();
+      await _secondaryPlayer.stop();
+    });
   }
 
-  Future<void> seek(Duration position) async {
-    if (isTestMode) return;
-    await player.seek(position);
+  Future<void> seek(Duration position) {
+    if (isTestMode || _disposed) return Future<void>.value();
+    return _enqueue(() => player.seek(position));
   }
 
   Future<void> setVolume(double volume) async {
@@ -168,7 +191,7 @@ class AudioService {
   Future<void> setSpeed(double speed) async {
     _speed = speed.clamp(0.25, 3.0);
     if (isTestMode || _disposed) return;
-    await player.setRate(_speed);
+    await _rebuildAudioFilters();
   }
 
   Future<void> setPitch(double pitch) async {
@@ -192,29 +215,50 @@ class AudioService {
   }
 
   Future<void> _rebuildAudioFiltersFor(Player p) async {
-    final filters = <String>[];
-    if ((_pitch - 1.0).abs() > 0.01) {
-      // Shift pitch independently of playback speed without requiring librubberband.
-      final inv = (1.0 / _pitch).clamp(0.5, 2.0);
-      filters.add(
-        'asetrate=44100*${_pitch.toStringAsFixed(4)},'
-        'aresample=44100,'
-        'atempo=${inv.toStringAsFixed(4)}',
-      );
-    }
+    final platform = p.platform;
+    if (platform is! NativePlayer) return;
+
+    final eqFilters = <String>[];
     const freqs = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
     for (var i = 0; i < freqs.length; i++) {
       final g = _eqGains[i];
       if (g.abs() > 0.05) {
-        filters.add(
+        eqFilters.add(
             'equalizer=f=${freqs[i]}:width_type=o:w=1:g=${g.toStringAsFixed(1)}');
       }
     }
-    final af = filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]';
-    final platform = p.platform;
-    if (platform is NativePlayer) {
-      await platform.setProperty('af', af);
+
+    final pitchDefault = (_pitch - 1.0).abs() <= 0.005;
+    final speedDefault = (_speed - 1.0).abs() <= 0.005;
+
+    final afParts = <String>[];
+    String mpvSpeed;
+    String pitchCorrection;
+
+    if (pitchDefault && speedDefault) {
+      pitchCorrection = 'yes';
+      mpvSpeed = '1.0';
+    } else {
+      // media_kit's native pitch mechanism: disable pitch correction so mpv
+      // `speed` shifts pitch, and compensate tempo via `scaletempo:scale`.
+      pitchCorrection = 'no';
+      mpvSpeed = _pitch.toStringAsFixed(6);
+      final scale = (_speed / _pitch).clamp(0.25, 4.0);
+      afParts.add('scaletempo:scale=${scale.toStringAsFixed(8)}');
     }
+
+    if (eqFilters.isNotEmpty) {
+      afParts.add('lavfi=[${eqFilters.join(',')}]');
+    }
+
+    final af = afParts.join(',');
+    await platform.setProperty('audio-pitch-correction', pitchCorrection);
+    await platform.setProperty('speed', mpvSpeed);
+    await platform.setProperty('af', af);
+    AppLogger.log(
+      'audio: speed=$_speed pitch=$_pitch -> mpv speed=$mpvSpeed '
+      'pitchCorrection=$pitchCorrection af="$af"',
+    );
   }
 
   void setCrossfade({required bool enabled, required int seconds}) {

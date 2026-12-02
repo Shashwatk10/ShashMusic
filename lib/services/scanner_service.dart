@@ -215,56 +215,16 @@ class ScannerService extends ChangeNotifier {
       })> _collectAudioFiles(
     List<String> folders,
     Map<String, ({int fileSize, int modifiedMs, String? coverPath})> existing,
-  ) async {
-    return Isolate.run(() {
-      final filesToScan = <String>[];
-      final presentPathsLower = <String>{};
-      final unmountedFolders = <String>[];
-      final exts = AppConstants.supportedAudioExtensions
-          .map((e) => '.$e')
-          .toSet();
-
-      for (final folder in folders) {
-        final dir = Directory(folder);
-        if (!dir.existsSync()) {
-          unmountedFolders.add(folder);
-          continue;
-        }
-
-        try {
-          for (final entity in dir.listSync(recursive: true)) {
-            if (entity is! File) continue;
-            final ext = p.extension(entity.path).toLowerCase();
-            if (!exts.contains(ext)) continue;
-
-            final normLower = p.normalize(entity.path).toLowerCase();
-            if (!presentPathsLower.add(normLower)) continue; // deduplicate
-
-            final sig = existing[normLower];
-            if (sig != null) {
-              try {
-                final stat = entity.statSync();
-                final coverOk = sig.coverPath == null ||
-                    File(sig.coverPath!).existsSync();
-                if (stat.size == sig.fileSize &&
-                    stat.modified.millisecondsSinceEpoch == sig.modifiedMs &&
-                    coverOk) {
-                  continue; // unchanged
-                }
-              } catch (_) {}
-            }
-            filesToScan.add(entity.path);
-          }
-        } catch (_) {
-          // Ignore unreadable directory entries so other folders still scan.
-        }
-      }
-      return (
-        filesToScan: filesToScan,
-        presentPathsLower: presentPathsLower,
-        unmountedFolders: unmountedFolders,
-      );
-    });
+  ) {
+    final foldersCopy = List<String>.from(folders);
+    final existingCopy =
+        Map<String, ({int fileSize, int modifiedMs, String? coverPath})>.from(
+            existing);
+    final exts =
+        AppConstants.supportedAudioExtensions.map((e) => '.$e').toSet();
+    return Isolate.run(
+      () => _collectAudioFilesInIsolate(foldersCopy, existingCopy, exts),
+    );
   }
 
   @override
@@ -412,4 +372,60 @@ class ScanProgress {
   final String currentFile;
 
   double get fraction => total == 0 ? 0 : scanned / total;
+}
+
+/// Collects audio files to scan off the UI isolate using plain arguments only.
+({
+  List<String> filesToScan,
+  Set<String> presentPathsLower,
+  List<String> unmountedFolders,
+}) _collectAudioFilesInIsolate(
+  List<String> folders,
+  Map<String, ({int fileSize, int modifiedMs, String? coverPath})> existing,
+  Set<String> exts,
+) {
+  final filesToScan = <String>[];
+  final presentPathsLower = <String>{};
+  final unmountedFolders = <String>[];
+
+  for (final folder in folders) {
+    final dir = Directory(folder);
+    if (!dir.existsSync()) {
+      unmountedFolders.add(folder);
+      continue;
+    }
+
+    try {
+      for (final entity in dir.listSync(recursive: true)) {
+        if (entity is! File) continue;
+        final ext = p.extension(entity.path).toLowerCase();
+        if (!exts.contains(ext)) continue;
+
+        final normLower = p.normalize(entity.path).toLowerCase();
+        if (!presentPathsLower.add(normLower)) continue;
+
+        final sig = existing[normLower];
+        if (sig != null) {
+          try {
+            final stat = entity.statSync();
+            final coverOk =
+                sig.coverPath == null || File(sig.coverPath!).existsSync();
+            if (stat.size == sig.fileSize &&
+                stat.modified.millisecondsSinceEpoch == sig.modifiedMs &&
+                coverOk) {
+              continue;
+            }
+          } catch (_) {}
+        }
+        filesToScan.add(entity.path);
+      }
+    } catch (_) {
+      // Ignore unreadable directory entries so other folders still scan.
+    }
+  }
+  return (
+    filesToScan: filesToScan,
+    presentPathsLower: presentPathsLower,
+    unmountedFolders: unmountedFolders,
+  );
 }

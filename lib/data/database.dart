@@ -13,8 +13,9 @@ import 'package:shash_music/data/models/playlist.dart';
 /// SQLite-backed database for the music library.
 class AppDatabase {
   final Database _db;
+  final String dbPath;
 
-  AppDatabase(String dbPath) : _db = sqlite3.open(dbPath) {
+  AppDatabase(this.dbPath) : _db = sqlite3.open(dbPath) {
     _db.execute('PRAGMA busy_timeout = 2000');
     try {
       _db.execute('PRAGMA journal_mode = WAL');
@@ -25,6 +26,12 @@ class AppDatabase {
     _createTables();
     _ensureBuiltInPlaylists();
     _migrate();
+  }
+
+  /// Opens a read-only handle for off-UI-isolate queries (no DDL/migrations).
+  AppDatabase.readOnly(this.dbPath)
+      : _db = sqlite3.open(dbPath, mode: OpenMode.readOnly) {
+    _db.execute('PRAGMA busy_timeout = 2000');
   }
 
   // ---------------------------------------------------------------------------
@@ -192,6 +199,7 @@ class AppDatabase {
   }
 
   Album _mapAlbum(Row row) {
+    final addedMs = row.keys.contains('date_added') ? row['date_added'] as int? : null;
     return Album(
       id: row['id'] as int,
       title: row['title'] as String,
@@ -199,6 +207,9 @@ class AppDatabase {
       year: row['year'] as int?,
       coverPath: row['cover_path'] as String?,
       trackCount: row['track_count'] as int? ?? 0,
+      dateAdded: addedMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(addedMs)
+          : null,
     );
   }
 
@@ -265,15 +276,57 @@ class AppDatabase {
     return result.isEmpty ? null : _mapTrack(result.first);
   }
 
+  static String _likePattern(String query) {
+    final escaped =
+        query.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
+    return '%$escaped%';
+  }
+
   List<Track> searchTracks(String query) {
-    final pattern = '%$query%';
+    final pattern = _likePattern(query);
     final result = _db.select(
       '''SELECT * FROM tracks
-         WHERE title LIKE ? OR artist LIKE ? OR album LIKE ?
-         ORDER BY title COLLATE NOCASE''',
-      [pattern, pattern, pattern],
+         WHERE title LIKE ? ESCAPE '\\'
+            OR artist LIKE ? ESCAPE '\\'
+            OR album LIKE ? ESCAPE '\\'
+            OR genre LIKE ? ESCAPE '\\'
+         ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE, id''',
+      [pattern, pattern, pattern, pattern],
     );
     return result.map(_mapTrack).toList();
+  }
+
+  List<Album> searchAlbums(String query) {
+    final pattern = _likePattern(query);
+    final result = _db.select(
+      '''SELECT a.*, COUNT(t.id) AS track_count
+         FROM albums a
+         LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
+         WHERE a.title LIKE ? ESCAPE '\\'
+            OR a.artist LIKE ? ESCAPE '\\'
+            OR t.genre LIKE ? ESCAPE '\\'
+         GROUP BY a.id
+         ORDER BY a.title COLLATE NOCASE, a.artist COLLATE NOCASE, a.id''',
+      [pattern, pattern, pattern],
+    );
+    return result.map(_mapAlbum).toList();
+  }
+
+  List<Artist> searchArtists(String query) {
+    final pattern = _likePattern(query);
+    final result = _db.select(
+      '''SELECT ar.*,
+                COUNT(DISTINCT t.id)    AS track_count,
+                COUNT(DISTINCT t.album) AS album_count
+         FROM artists ar
+         LEFT JOIN tracks t ON t.artist = ar.name
+         WHERE ar.name LIKE ? ESCAPE '\\'
+            OR t.genre LIKE ? ESCAPE '\\'
+         GROUP BY ar.id
+         ORDER BY ar.name COLLATE NOCASE, ar.id''',
+      [pattern, pattern],
+    );
+    return result.map(_mapArtist).toList();
   }
 
   // ---------------------------------------------------------------------------
@@ -416,7 +469,7 @@ class AppDatabase {
 
   List<Album> getAllAlbums() {
     final result = _db.select('''
-      SELECT a.*, COUNT(t.id) AS track_count
+      SELECT a.*, COUNT(t.id) AS track_count, MAX(t.date_added) AS date_added
       FROM albums a
       LEFT JOIN tracks t ON t.album = a.title AND (a.artist IS NULL OR t.artist = a.artist)
       GROUP BY a.id
